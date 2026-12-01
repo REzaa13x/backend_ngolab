@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMonthlyData, calculateReportSummary, buildDailyReport, reportDateInJakarta } from '../src/lib/reporting.js';
+import {
+  MIN_SALES_AXIS_TICK,
+  buildDailyReport,
+  buildMonthlyData,
+  buildSalesAxisScale,
+  calculateReportSummary,
+  formatRupiah,
+  reportDateInJakarta,
+} from '../src/lib/reporting.js';
 
 test('laporan harian mengelompokkan tanggal WIB dan hanya menghitung pendapatan lunas', () => {
   const rows = [
@@ -31,4 +39,30 @@ test('rata-rata order hanya membagi penjualan dengan order lunas', () => {
   assert.equal(summary.totalSales, 60000);
   assert.equal(summary.totalOrders, 3);
   assert.equal(summary.averageOrderValue, 30000);
+});
+
+test('formatRupiah menampilkan angka rupiah utuh dengan pemisah ribuan Indonesia', () => {
+  assert.equal(formatRupiah(0), 'Rp 0');
+  assert.equal(formatRupiah(50000), 'Rp 50.000');
+  assert.equal(formatRupiah(1250000), 'Rp 1.250.000');
+});
+
+test('skala sumbu Y grafik mulai dari Rp 50.000 bahkan saat penjualan masih 0', () => {
+  const zeroScale = buildSalesAxisScale([0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(zeroScale.ticks[0], MIN_SALES_AXIS_TICK);
+  assert.equal(formatRupiah(zeroScale.ticks[0]), 'Rp 50.000');
+  assert.deepEqual(zeroScale.ticks, [50_000, 100_000, 150_000, 200_000]);
+  assert.deepEqual(zeroScale.domain, [0, 200_000]);
+});
+
+test('skala sumbu Y grafik menyesuaikan hingga penjualan tertinggi mulai dari Rp 50.000', () => {
+  const midScale = buildSalesAxisScale([0, 45_000, 185_000, 250_000, 120_000]);
+  assert.equal(midScale.ticks[0], 50_000);
+  assert.equal(midScale.ticks[midScale.ticks.length - 1], 250_000);
+  assert.deepEqual(midScale.ticks, [50_000, 100_000, 150_000, 200_000, 250_000]);
+
+  const highScale = buildSalesAxisScale([75_000, 1_320_000, 450_000]);
+  assert.equal(highScale.ticks[0], 50_000);
+  assert.ok(highScale.domain[1] >= 1_320_000);
+  assert.equal(highScale.ticks[highScale.ticks.length - 1], highScale.domain[1]);
 });
