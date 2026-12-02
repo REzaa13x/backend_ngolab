@@ -146,6 +146,15 @@ export async function handlePromoRedeem(req: Request, res: Response) {
     }
     const user = users[0];
 
+    if (user.email_verified_at === null) {
+      await connection.rollback();
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Silakan verifikasi alamat email Anda terlebih dahulu sebelum menukarkan promo atau voucher.",
+      });
+    }
+
     const member = await ensureMemberForUser(connection, user.id, {
       nama: user.nama,
       phone: user.phone,

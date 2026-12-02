@@ -25,7 +25,8 @@ import {
   Webhook,
   X,
   Calculator,
-  ExternalLink
+  ExternalLink,
+  Ticket
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { motion } from 'motion/react';
@@ -48,6 +49,7 @@ const navItems = [
   { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, section: 'Utama', roles: ['Super Admin', 'Kasir', 'Koki', 'Support'] },
   { id: 'orders', label: 'Verifikasi & Transaksi', icon: ShoppingBag, section: 'Utama', roles: ['Super Admin', 'Kasir'] },
   { id: 'manual-order', label: 'Pesanan Manual', icon: PhoneCall, section: 'Utama', roles: ['Super Admin', 'Kasir', 'Support'] },
+  { id: 'voucher-desk', label: 'Validasi & Tukar Voucher', icon: Ticket, section: 'Utama', roles: ['Super Admin', 'Kasir'] },
   { id: 'reports', label: 'Analisis & Laporan', icon: History, section: 'Utama', roles: ['Super Admin'] },
   { id: 'sales-history', label: 'Riwayat Transaksi', icon: TrendingUp, section: 'Utama', roles: ['Super Admin', 'Kasir'] },
   { id: 'menu-availability', label: 'Ketersediaan Menu', icon: CheckCircle2, section: 'Utama', roles: ['Super Admin', 'Kasir', 'Koki', 'Support'] },

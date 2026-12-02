@@ -19,10 +19,16 @@ import {
   fulfillRedemption,
 } from "../lib/rewardService.js";
 import { handlePromoRedeem } from "./pointlabRoutes.js";
+import { hashPassword } from "../lib/password.js";
+import { normalizeEmail } from "../lib/auth.js";
+import { createEmailOtp } from "../lib/emailOtpService.js";
+import { sendOtpEmail } from "../lib/emailService.js";
+import { consumeResolvedVoucher, resolveMemberVoucherByCode } from "../lib/voucherResolver.js";
 
 const router = Router();
 
 const requireStaff = requireRoles("Super Admin", "Admin", "Kasir");
+const requirePosLookupStaff = requireRoles("Super Admin", "Admin", "Kasir", "Support");
 const requireAdmin = requireRoles("Super Admin", "Admin");
 const requireSuperAdmin = requireRoles("Super Admin");
 
@@ -451,12 +457,93 @@ loyaltyStaffRouter.post("/redemptions/:code/fulfill", requireStaff, async (req: 
   }
 });
 
+// POST /api/loyalty/vouchers/validate — Unified Voucher Resolver (user_vouchers + redemptions)
+loyaltyStaffRouter.post("/vouchers/validate", requirePosLookupStaff, async (req: Request, res: Response) => {
+  try {
+    const code = req.body?.code || req.body?.voucher_code || req.body?.redemptionCode || req.body?.redemption_code;
+    const userId = req.body?.user_id ? String(req.body.user_id) : undefined;
+    const items = Array.isArray(req.body?.items) ? req.body.items : undefined;
+    const subtotal = req.body?.subtotal !== undefined ? Number(req.body.subtotal) : (req.body?.total_price !== undefined ? Number(req.body.total_price) : undefined);
+
+    const resolved = await resolveMemberVoucherByCode(db, {
+      code: String(code || ""),
+      userId,
+      items,
+      subtotal,
+    });
+
+    res.json({
+      status: "success",
+      ...resolved,
+      data: resolved,
+    });
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    const code = err?.code || "INTERNAL_ERROR";
+    res.status(status).json({ valid: false, code, message: err.message });
+  }
+});
+
+// POST /api/loyalty/vouchers/fulfill — Standalone Voucher Desk fulfillment (non-POS transaction)
+loyaltyStaffRouter.post("/vouchers/fulfill", requireStaff, async (req: Request, res: Response) => {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const code = req.body?.code || req.body?.voucher_code || req.body?.redemptionCode || req.body?.redemption_code;
+    const userId = req.body?.user_id ? String(req.body.user_id) : undefined;
+    const auth = (req as any).auth;
+    const staffId = auth?.id || "S000";
+    const staffName = auth?.name || getVerifiedActor(req);
+
+    const resolved = await resolveMemberVoucherByCode(connection, {
+      code: String(code || ""),
+      userId,
+      forUpdate: true,
+    });
+
+    await consumeResolvedVoucher(connection, {
+      source: resolved.source,
+      voucherId: resolved.voucher_id,
+      staffId,
+    });
+
+    await connection.commit();
+
+    await addAuditLog(
+      staffName,
+      "Penukaran Voucher Mandiri",
+      `Voucher ${resolved.code} (${resolved.title}) ditukar oleh ${staffName} untuk ${resolved.owner.nama}`
+    );
+
+    const io = req.app.get("io");
+    if (io) io.emit("stats_updated");
+
+    res.json({
+      status: "success",
+      success: true,
+      message: `Voucher ${resolved.code} (${resolved.title}) berhasil ditukarkan!`,
+      data: {
+        ...resolved,
+        fulfilledBy: { id: staffId, name: staffName },
+        fulfilledAt: new Date().toISOString(),
+      },
+    });
+  } catch (err: any) {
+    await connection.rollback();
+    const status = err?.statusCode || 500;
+    const code = err?.code || "INTERNAL_ERROR";
+    res.status(status).json({ success: false, code, message: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
 // ==============================================================================
 // 4. ADMIN & SUPER ADMIN MANAGEMENT ENDPOINTS
 // ==============================================================================
 
-// GET /api/loyalty/members — Pencarian dan daftar member
-loyaltyStaffRouter.get("/members", requireStaff, async (req: Request, res: Response) => {
+// GET /api/loyalty/members — Pencarian dan daftar member (termasuk Support untuk POS lookup read-only)
+loyaltyStaffRouter.get("/members", requirePosLookupStaff, async (req: Request, res: Response) => {
   try {
     const search = req.query.search ? String(req.query.search).trim() : "";
     const limit = Math.max(1, Math.min(100, parseInt(String(req.query.limit || "20"), 10)));
@@ -469,9 +556,24 @@ loyaltyStaffRouter.get("/members", requireStaff, async (req: Request, res: Respo
     `;
     let dataSql = `
       SELECT m.id AS member_id, m.member_code, m.member_type, m.status, m.joined_at,
-             u.id AS user_id, u.nama, u.email, u.phone, u.avatar_url,
-             COALESCE(la.current_points, 0) AS current_points,
-             mt.name AS tier_name
+             u.id AS user_id, u.nama, u.email, u.email_verified_at, u.phone, u.nim, u.rfid_tag_id, u.avatar_url,
+             COALESCE(la.current_points, u.coin_balance, 0) AS current_points,
+             COALESCE(mt.name, 'Classmate') AS tier_name,
+             COALESCE(mt.multiplier, 1.00) AS multiplier,
+             (
+               COALESCE((
+                 SELECT COUNT(*)
+                 FROM user_vouchers uv
+                 JOIN coin_promos cp ON cp.id = uv.promo_id
+                 WHERE uv.user_id = u.id AND uv.status = 'unused' AND cp.is_active = 1 AND cp.valid_until > NOW()
+               ), 0)
+               +
+               COALESCE((
+                 SELECT COUNT(*)
+                 FROM redemptions r
+                 WHERE r.member_id = m.id AND r.status = 'REDEEMED' AND (r.expires_at IS NULL OR r.expires_at > NOW())
+               ), 0)
+             ) AS active_vouchers_count
       FROM members m
       JOIN users u ON u.id = m.user_id
       LEFT JOIN loyalty_accounts la ON la.member_id = m.id
@@ -480,11 +582,11 @@ loyaltyStaffRouter.get("/members", requireStaff, async (req: Request, res: Respo
     const params: any[] = [];
 
     if (search) {
-      const condition = ` WHERE u.nama LIKE ? OR m.member_code LIKE ? OR u.phone LIKE ? OR u.email LIKE ?`;
+      const condition = ` WHERE u.nama LIKE ? OR m.member_code LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.nim LIKE ? OR u.rfid_tag_id = ?`;
       countSql += condition;
       dataSql += condition;
       const term = `%${search}%`;
-      params.push(term, term, term, term);
+      params.push(term, term, term, term, term, search);
     }
 
     const [countRows]: any = await db.query(countSql, params);
@@ -499,12 +601,180 @@ loyaltyStaffRouter.get("/members", requireStaff, async (req: Request, res: Respo
         total,
         limit,
         offset,
-        members: rows,
+        members: rows.map((row: any) => ({
+          ...row,
+          current_points: Number(row.current_points || 0),
+          multiplier: Number(row.multiplier || 1),
+          active_vouchers_count: Number(row.active_vouchers_count || 0),
+          email_verified: Boolean(row.email_verified_at),
+        })),
       },
     });
   } catch (err: any) {
     res.status(500).json({ code: "INTERNAL_ERROR", message: "Gagal memuat daftar member", error: err.message });
   }
+});
+
+// GET /api/loyalty/members/:userId/active-vouchers — Daftar voucher aktif member untuk POS kasir
+loyaltyStaffRouter.get("/members/:userId/active-vouchers", requirePosLookupStaff, async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.params;
+    const [uvRows]: any = await db.query(
+      `SELECT uv.id AS voucher_id, uv.voucher_code AS code, cp.title, cp.description,
+              cp.discount_type, cp.discount_value, cp.min_order, cp.free_item_name, cp.valid_until AS expires_at,
+              'user_vouchers' AS source
+       FROM user_vouchers uv
+       JOIN coin_promos cp ON cp.id = uv.promo_id
+       WHERE uv.user_id = ? AND uv.status = 'unused' AND cp.is_active = 1 AND cp.valid_until > NOW()
+       ORDER BY uv.created_at DESC`,
+      [userId]
+    );
+
+    const [redRows]: any = await db.query(
+      `SELECT r.id AS voucher_id, r.redemption_code AS code, rw.name AS title, rw.description,
+              rw.discount_type, COALESCE(rw.discount_value, 0) AS discount_value, 0 AS min_order,
+              NULL AS free_item_name, r.expires_at, 'redemptions' AS source
+       FROM redemptions r
+       JOIN rewards rw ON rw.id = r.reward_id
+       JOIN members m ON m.id = r.member_id
+       WHERE m.user_id = ? AND r.status = 'REDEEMED' AND (r.expires_at IS NULL OR r.expires_at > NOW())
+       ORDER BY r.redeemed_at DESC`,
+      [userId]
+    );
+
+    res.json({
+      status: "success",
+      data: [...uvRows, ...redRows],
+    });
+  } catch (err: any) {
+    res.status(500).json({ code: "INTERNAL_ERROR", message: "Gagal memuat voucher aktif member", error: err.message });
+  }
+});
+
+// POST /api/loyalty/members/quick-register — Pendaftaran member cepat di kasir POS (Earn immediately, verify before redeem)
+loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async (req: Request, res: Response) => {
+  const connection = await db.getConnection();
+  let committedUser: any = null;
+  try {
+    const nama = String(req.body?.nama || req.body?.name || "").trim();
+    const normalizedEmail = normalizeEmail(req.body?.email);
+    const phone = String(req.body?.phone || req.body?.phone_number || "").trim();
+    const nim = req.body?.nim ? String(req.body.nim).trim() : null;
+    const rawType = String(req.body?.member_type || "").trim().toUpperCase();
+    const memberType = rawType === "STUDENT" || rawType === "LECTURER" || rawType === "GENERAL"
+      ? rawType
+      : (nim ? "STUDENT" : "GENERAL");
+
+    if (!nama) {
+      return res.status(400).json({ message: "Nama member wajib diisi." });
+    }
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ message: "Email valid wajib diisi untuk verifikasi aktivasi." });
+    }
+    if (!phone) {
+      return res.status(400).json({ message: "Nomor HP / WhatsApp wajib diisi." });
+    }
+
+    await connection.beginTransaction();
+
+    const [dupEmail]: any = await connection.query("SELECT id FROM users WHERE email = ? LIMIT 1", [normalizedEmail]);
+    if (dupEmail.length > 0) {
+      await connection.rollback();
+      return res.status(409).json({ message: "Email sudah terdaftar sebagai member." });
+    }
+    const [dupStaff]: any = await connection.query("SELECT id FROM staff WHERE email = ? LIMIT 1", [normalizedEmail]);
+    if (dupStaff.length > 0) {
+      await connection.rollback();
+      return res.status(409).json({ message: "Email sudah terdaftar sebagai staf." });
+    }
+    const [dupPhone]: any = await connection.query("SELECT id FROM users WHERE phone = ? LIMIT 1", [phone]);
+    if (dupPhone.length > 0) {
+      await connection.rollback();
+      return res.status(409).json({ message: "Nomor HP sudah terdaftar sebagai member." });
+    }
+    if (nim) {
+      const [dupNim]: any = await connection.query("SELECT id FROM users WHERE nim = ? LIMIT 1", [nim]);
+      if (dupNim.length > 0) {
+        await connection.rollback();
+        return res.status(409).json({ message: "NIM sudah terdaftar." });
+      }
+    }
+
+    const newId = `u-${Date.now()}`;
+    const tempSecret = crypto.randomBytes(12).toString("hex");
+    const hashedPassword = await hashPassword(tempSecret);
+    const resolvedNim = nim || phone || newId;
+
+    // Quick register: earn immediately, verify email before redeem (email_verified_at = NULL)
+    await connection.query(
+      `INSERT INTO users (id, nama, nim, coin_balance, avatar_url, phone, role, email, email_verified_at, password_hash, password_plain)
+       VALUES (?, ?, ?, 0, NULL, ?, 'Pelanggan', ?, NULL, ?, NULL)`,
+      [newId, nama, resolvedNim, phone, normalizedEmail, hashedPassword]
+    );
+
+    const member = await ensureMemberForUser(connection, newId, {
+      nama,
+      email: normalizedEmail,
+      phone,
+      nim,
+    });
+
+    await connection.query("UPDATE members SET member_type = ? WHERE id = ?", [memberType, member.id]);
+    await connection.commit();
+
+    committedUser = {
+      user_id: newId,
+      member_id: member.id,
+      member_code: member.member_code,
+      member_type: memberType,
+      status: member.status,
+      nama,
+      email: normalizedEmail,
+      email_verified_at: null,
+      email_verified: false,
+      phone,
+      nim: nim || "",
+      rfid_tag_id: "",
+      current_points: 0,
+      tier_name: "Classmate",
+      multiplier: 1,
+      active_vouchers_count: 0,
+    };
+
+    await addAuditLog(getVerifiedActor(req), "Quick Register Member POS", `${nama} (${member.member_code}) — belum verifikasi email`);
+  } catch (err: any) {
+    await connection.rollback();
+    return res.status(500).json({ message: "Gagal mendaftarkan member cepat", error: err.message });
+  } finally {
+    connection.release();
+  }
+
+  let otpSent = false;
+  try {
+    const created = await createEmailOtp({
+      email: committedUser.email,
+      purpose: "VERIFY_EMAIL",
+      payloadJson: { user_id: committedUser.user_id },
+    });
+    await sendOtpEmail({
+      to: committedUser.email,
+      otp: created.otp,
+      purpose: "VERIFY_EMAIL",
+      recipientName: committedUser.nama,
+    });
+    otpSent = true;
+  } catch (otpErr) {
+    console.warn("[QuickRegister] Pengiriman OTP aktivasi email gagal:", otpErr);
+  }
+
+  return res.status(201).json({
+    status: "success",
+    message: otpSent
+      ? `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! OTP aktivasi telah dikirim ke email.`
+      : `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! Poin langsung aktif; verifikasi email diperlukan sebelum redeem voucher.`,
+    otpSent,
+    member: committedUser,
+  });
 });
 
 // GET /api/loyalty/members/:id — Detail akun member

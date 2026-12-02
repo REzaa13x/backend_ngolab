@@ -205,8 +205,19 @@ router.post("/:id/redeem", requireAuthenticated, async (req: Request, res: Respo
     }
 
     const [users]: any = await connection.query("SELECT * FROM users WHERE id = ? FOR UPDATE", [user_id]);
-    if (!users.length) return res.status(404).json({ message: "User tidak ditemukan" });
+    if (!users.length) {
+      await connection.rollback();
+      return res.status(404).json({ message: "User tidak ditemukan" });
+    }
     const user = users[0];
+
+    if (user.email_verified_at === null) {
+      await connection.rollback();
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Silakan verifikasi email member terlebih dahulu sebelum menukarkan voucher.",
+      });
+    }
 
     if (user.coin_balance < promo.coin_cost) {
       return res.status(400).json({ message: `Koin tidak cukup. Butuh ${promo.coin_cost}, saldo ${user.coin_balance}` });
@@ -379,12 +390,16 @@ router.post("/claim-code", requireAuthenticated, async (req: Request, res: Respo
 });
 
 // 3. POST /api/coin-promos/validate-voucher - Memvalidasi voucher untuk transaksi & menghitung diskon
-router.post("/validate-voucher", async (req: Request, res: Response) => {
+router.post("/validate-voucher", requireAuthenticated, async (req: Request, res: Response) => {
   try {
     const { user_id, voucher_code, items, total_price } = req.body;
+    const currentAuth = (req as any).auth;
 
     if (!user_id || !voucher_code) {
       return res.status(400).json({ message: "User ID dan Kode Voucher wajib diisi" });
+    }
+    if (currentAuth?.role === 'Pelanggan' && String(currentAuth.id) !== String(user_id)) {
+      return res.status(403).json({ valid: false, message: "Anda hanya dapat memvalidasi voucher akun sendiri" });
     }
 
     // Cari voucher

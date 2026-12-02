@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { 
-  Search, 
+import {
+  Search,
   ShoppingBag,
   Plus,
   Minus,
@@ -13,17 +13,123 @@ import {
   ReceiptText,
   Trash2,
   Banknote,
-  CreditCard
+  CreditCard,
+  Crown,
+  Ticket,
+  Camera,
+  UserPlus,
+  X,
+  Gift,
+  AlertCircle,
+  ShieldCheck,
+  Coins,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/src/lib/utils';
 import { authFetch } from '../lib/authFetch';
+import CameraScannerModal from './CameraScannerModal';
+
+interface MemberSummary {
+  member_id: string;
+  member_code: string;
+  member_type: string;
+  user_id: string;
+  nama: string;
+  email: string | null;
+  email_verified?: boolean;
+  email_verified_at?: string | null;
+  phone: string | null;
+  nim: string | null;
+  rfid_tag_id: string | null;
+  current_points: number;
+  tier_name: string;
+  multiplier: number;
+  active_vouchers_count: number;
+}
+
+interface ActiveMemberVoucher {
+  voucher_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  discount_type: string;
+  discount_value: number;
+  min_order: number;
+  free_item_name: string | null;
+  expires_at: string | null;
+  source: 'user_vouchers' | 'redemptions';
+}
+
+interface AppliedVoucher {
+  source: 'user_vouchers' | 'redemptions';
+  voucher_id: string;
+  code: string;
+  title: string;
+  discount_type: 'fixed' | 'percentage' | 'free_item' | 'none';
+  discount_value: number;
+  min_order: number;
+  computed_discount: number;
+  final_price: number;
+  is_free_item: boolean;
+  free_item_name: string | null;
+  owner: {
+    user_id: string;
+    member_id: string | null;
+    member_code: string | null;
+    nama: string;
+    phone: string | null;
+  };
+}
+
+function maskPhone(phone: string | null | undefined): string {
+  const clean = String(phone || '').trim();
+  if (!clean) return '-';
+  if (clean.length <= 4) return clean;
+  return `${clean.slice(0, 4)}••••${clean.slice(-4)}`;
+}
+
+function isVoucherPrefix(value: string): boolean {
+  const upper = value.trim().toUpperCase();
+  return upper.startsWith('VCH-') || upper.startsWith('NGLB-') || upper.startsWith('CODE-');
+}
 
 export default function ManualOrder() {
   const { user } = useAuth();
+  const [customerMode, setCustomerMode] = useState<'guest' | 'member'>('guest');
   const [manualCustomerName, setManualCustomerName] = useState('');
   const [manualCustomerPhone, setManualCustomerPhone] = useState('');
-  const [selectedItems, setSelectedItems] = useState<{ id: string | number, quantity: number }[]>([]);
+  const [selectedMember, setSelectedMember] = useState<MemberSummary | null>(null);
+  const [memberQuery, setMemberQuery] = useState('');
+  const [memberResults, setMemberResults] = useState<MemberSummary[]>([]);
+  const [memberSearching, setMemberSearching] = useState(false);
+  const [memberActiveVouchers, setMemberActiveVouchers] = useState<ActiveMemberVoucher[]>([]);
+  const [pendingListVoucher, setPendingListVoucher] = useState<ActiveMemberVoucher | null>(null);
+  const [voucherLast4Input, setVoucherLast4Input] = useState('');
+
+  // Quick Register Modal
+  const [quickRegOpen, setQuickRegOpen] = useState(false);
+  const [quickRegForm, setQuickRegForm] = useState({
+    nama: '',
+    email: '',
+    phone: '',
+    member_type: 'STUDENT' as 'STUDENT' | 'GENERAL',
+    nim: '',
+  });
+  const [quickRegLoading, setQuickRegLoading] = useState(false);
+  const [quickRegError, setQuickRegError] = useState('');
+
+  // Voucher POS State
+  const [voucherCodeInput, setVoucherCodeInput] = useState('');
+  const [appliedVoucher, setAppliedVoucher] = useState<AppliedVoucher | null>(null);
+  const [voucherLoading, setVoucherLoading] = useState(false);
+  const [voucherError, setVoucherError] = useState('');
+
+  // Camera Scanner Modal
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scannerTarget, setScannerTarget] = useState<'auto' | 'voucher'>('auto');
+
+  // Cart & Order State
+  const [selectedItems, setSelectedItems] = useState<{ id: string | number; quantity: number }[]>([]);
   const [menuItems, setMenuItems] = useState<any[]>([]);
   const [searchMenu, setSearchMenu] = useState('');
   const [manualSubmitting, setManualSubmitting] = useState(false);
@@ -39,15 +145,18 @@ export default function ManualOrder() {
   const [preorderCampaigns, setPreorderCampaigns] = useState<any[]>([]);
   const [selectedCampaignId, setSelectedCampaignId] = useState('');
   const [paymentTiming, setPaymentTiming] = useState<'before_pickup' | 'on_pickup'>('before_pickup');
+  const appliedVoucherCodeRef = useRef<string | null>(null);
+  appliedVoucherCodeRef.current = appliedVoucher?.code || null;
 
   useEffect(() => {
     let active = true;
-    const url = orderMode === 'regular'
-      ? `/api/menu?outlet=${selectedOutlet}`
-      : `/api/preorders/active?outlet=${selectedOutlet}`;
+    const url =
+      orderMode === 'regular'
+        ? `/api/menu?outlet=${selectedOutlet}`
+        : `/api/preorders/active?outlet=${selectedOutlet}`;
     authFetch(url)
-      .then(res => res.json())
-      .then(data => {
+      .then((res) => res.json())
+      .then((data) => {
         if (!active || !Array.isArray(data)) return;
         if (orderMode === 'regular') {
           setPreorderCampaigns([]);
@@ -57,16 +166,18 @@ export default function ManualOrder() {
           setPreorderCampaigns(data);
           const campaign = data[0];
           setSelectedCampaignId(campaign?.id || '');
-          setMenuItems((campaign?.items || []).map((item: any) => ({
-            ...item,
-            image: item.image_url,
-            stock: item.remaining_quota,
-            campaignId: campaign.id,
-            preorder: true
-          })));
+          setMenuItems(
+            (campaign?.items || []).map((item: any) => ({
+              ...item,
+              image: item.image_url,
+              stock: item.remaining_quota,
+              campaignId: campaign.id,
+              preorder: true,
+            }))
+          );
         }
       })
-      .catch(err => console.error("Menu fetch failed:", err));
+      .catch((err) => console.error('Menu fetch failed:', err));
 
     return () => {
       active = false;
@@ -74,22 +185,24 @@ export default function ManualOrder() {
   }, [selectedOutlet, orderMode]);
 
   const chooseCampaign = (campaignId: string) => {
-    const campaign = preorderCampaigns.find(item => item.id === campaignId);
+    const campaign = preorderCampaigns.find((item) => item.id === campaignId);
     setSelectedCampaignId(campaignId);
     setSelectedItems([]);
     setSelectedCategory('Semua');
-    setMenuItems((campaign?.items || []).map((item: any) => ({
-      ...item,
-      image: item.image_url,
-      stock: item.remaining_quota,
-      campaignId: campaign.id,
-      preorder: true
-    })));
+    setMenuItems(
+      (campaign?.items || []).map((item: any) => ({
+        ...item,
+        image: item.image_url,
+        stock: item.remaining_quota,
+        campaignId: campaign.id,
+        preorder: true,
+      }))
+    );
   };
 
   const filteredMenu = useMemo(() => {
     if (!Array.isArray(menuItems)) return [];
-    return menuItems.filter(m => {
+    return menuItems.filter((m) => {
       if (retailOnly && m.category !== 'Retail') return false;
       const matchesSearch =
         (m.name || '').toLowerCase().includes(searchMenu.toLowerCase()) ||
@@ -101,96 +214,350 @@ export default function ManualOrder() {
 
   const categories = useMemo(() => {
     const values = menuItems
-      .map(item => item.category)
+      .map((item) => item.category)
       .filter((category): category is string => Boolean(category));
     return ['Semua', ...Array.from(new Set(values))];
   }, [menuItems]);
 
   const addToManualOrder = (id: string | number) => {
-    setSelectedItems(prev => {
-      const existing = prev.find(i => i.id.toString() === id.toString());
+    setSelectedItems((prev) => {
+      const existing = prev.find((i) => i.id.toString() === id.toString());
       if (existing) {
-        return prev.map(i => i.id.toString() === id.toString() ? { ...i, quantity: i.quantity + 1 } : i);
+        return prev.map((i) => (i.id.toString() === id.toString() ? { ...i, quantity: i.quantity + 1 } : i));
       }
       return [...prev, { id, quantity: 1 }];
     });
   };
 
   const removeFromManualOrder = (id: string | number) => {
-    setSelectedItems(prev => {
-      const existing = prev.find(i => i.id.toString() === id.toString());
+    setSelectedItems((prev) => {
+      const existing = prev.find((i) => i.id.toString() === id.toString());
       if (existing && existing.quantity > 1) {
-        return prev.map(i => i.id.toString() === id.toString() ? { ...i, quantity: i.quantity - 1 } : i);
+        return prev.map((i) => (i.id.toString() === id.toString() ? { ...i, quantity: i.quantity - 1 } : i));
       }
-      return prev.filter(i => i.id.toString() !== id.toString());
+      return prev.filter((i) => i.id.toString() !== id.toString());
     });
   };
 
-  const manualOrderTotal = useMemo(() => {
-    return selectedItems.reduce((acc, curr) => {
-      const item = menuItems.find(m => m.id.toString() === curr.id.toString());
-      return acc + (item ? item.price * curr.quantity : 0);
-    }, 0);
+  const cartItemsPayload = useMemo(() => {
+    return selectedItems.map((cartItem) => {
+      const menu = menuItems.find((m) => m.id.toString() === cartItem.id.toString());
+      return {
+        id: cartItem.id,
+        name: menu?.name || 'Unknown',
+        category: menu?.category || undefined,
+        price: Number(menu?.price || 0),
+        quantity: cartItem.quantity,
+      };
+    });
   }, [selectedItems, menuItems]);
 
+  const manualOrderSubtotal = useMemo(() => {
+    return cartItemsPayload.reduce((acc, item) => acc + item.price * item.quantity, 0);
+  }, [cartItemsPayload]);
+
+  const discountAmount = appliedVoucher ? Number(appliedVoucher.computed_discount || 0) : 0;
+  const manualOrderTotal = Math.max(0, manualOrderSubtotal - discountAmount);
+
+  // Fetch member active vouchers when member changes
+  const fetchMemberActiveVouchers = useCallback(async (userId: string) => {
+    try {
+      const res = await authFetch(`/api/loyalty/members/${encodeURIComponent(userId)}/active-vouchers`);
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.data)) {
+        setMemberActiveVouchers(data.data);
+      } else {
+        setMemberActiveVouchers([]);
+      }
+    } catch {
+      setMemberActiveVouchers([]);
+    }
+  }, []);
+
+  const bindMember = useCallback(
+    (member: MemberSummary) => {
+      setCustomerMode('member');
+      setSelectedMember(member);
+      setManualCustomerName(member.nama);
+      setManualCustomerPhone(member.phone || '');
+      setMemberQuery('');
+      setMemberResults([]);
+      setPendingListVoucher(null);
+      setVoucherLast4Input('');
+      fetchMemberActiveVouchers(member.user_id);
+      if (appliedVoucher && appliedVoucher.owner.user_id !== member.user_id) {
+        setAppliedVoucher(null);
+        setVoucherError('Voucher sebelumnya dilepas karena pemilik berbeda dengan member yang dipilih.');
+      }
+    },
+    [appliedVoucher, fetchMemberActiveVouchers]
+  );
+
+  // Debounced member search
+  useEffect(() => {
+    if (customerMode !== 'member') return;
+    const q = memberQuery.trim();
+    if (q.length < 2 || isVoucherPrefix(q)) {
+      setMemberResults([]);
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setMemberSearching(true);
+      try {
+        const res = await authFetch(`/api/loyalty/members?search=${encodeURIComponent(q)}&limit=6`);
+        const json = await res.json();
+        if (active && res.ok) {
+          setMemberResults(json?.data?.members || []);
+        }
+      } catch {
+        if (active) setMemberResults([]);
+      } finally {
+        if (active) setMemberSearching(false);
+      }
+    }, 220);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [memberQuery, customerMode]);
+
+  const validateVoucherCode = useCallback(
+    async (rawCode: string, overrideUserId?: string) => {
+      const cleanCode = String(rawCode || '').trim().toUpperCase();
+      if (!cleanCode) return;
+      setVoucherLoading(true);
+      setVoucherError('');
+      try {
+        const res = await authFetch('/api/loyalty/vouchers/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: cleanCode,
+            user_id: overrideUserId ?? selectedMember?.user_id,
+            items: cartItemsPayload,
+            subtotal: manualOrderSubtotal,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.valid) {
+          setAppliedVoucher(null);
+          setVoucherError(data.message || 'Voucher tidak dapat digunakan.');
+          return;
+        }
+        const resolved: AppliedVoucher = data.data || data;
+        setAppliedVoucher(resolved);
+        setVoucherCodeInput(resolved.code);
+        setPendingListVoucher(null);
+        setVoucherLast4Input('');
+
+        // Auto-bind pemilik voucher jika kasir belum memilih member
+        if (!selectedMember && resolved.owner?.user_id) {
+          const searchParam = resolved.owner.member_code || resolved.owner.phone || resolved.owner.nama;
+          const mRes = await authFetch(`/api/loyalty/members?search=${encodeURIComponent(searchParam)}&limit=5`);
+          const mJson = await mRes.json().catch(() => null);
+          const matched = (mJson?.data?.members || []).find(
+            (m: MemberSummary) => String(m.user_id) === String(resolved.owner.user_id)
+          );
+          if (matched) {
+            setCustomerMode('member');
+            setSelectedMember(matched);
+            setManualCustomerName(matched.nama);
+            setManualCustomerPhone(matched.phone || '');
+            fetchMemberActiveVouchers(matched.user_id);
+          } else {
+            setCustomerMode('member');
+            setSelectedMember({
+              member_id: resolved.owner.member_id || '',
+              member_code: resolved.owner.member_code || 'MEMBER',
+              member_type: 'GENERAL',
+              user_id: resolved.owner.user_id,
+              nama: resolved.owner.nama,
+              email: null,
+              phone: resolved.owner.phone,
+              nim: null,
+              rfid_tag_id: null,
+              current_points: 0,
+              tier_name: 'Classmate',
+              multiplier: 1,
+              active_vouchers_count: 1,
+            });
+            setManualCustomerName(resolved.owner.nama);
+            setManualCustomerPhone(resolved.owner.phone || '');
+          }
+        }
+      } catch {
+        setVoucherError('Gagal menghubungi server untuk validasi voucher.');
+      } finally {
+        setVoucherLoading(false);
+      }
+    },
+    [selectedMember, cartItemsPayload, manualOrderSubtotal, fetchMemberActiveVouchers]
+  );
+
+  // Re-validate applied voucher when cart subtotal/items change
+  useEffect(() => {
+    const code = appliedVoucherCodeRef.current;
+    if (!code || orderMode !== 'regular') return;
+    const timer = window.setTimeout(() => {
+      validateVoucherCode(code, selectedMember?.user_id);
+    }, 250);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualOrderSubtotal, selectedItems]);
+
+  // Unified HID Scanner / Auto-detect Handler (Enter key or Camera scan)
+  const handleAutoDetectScan = useCallback(
+    async (rawScanned: string) => {
+      const code = String(rawScanned || '').trim();
+      if (!code) return;
+
+      if (isVoucherPrefix(code)) {
+        setVoucherCodeInput(code.toUpperCase());
+        await validateVoucherCode(code);
+        return;
+      }
+
+      setMemberSearching(true);
+      setErrorMessage('');
+      try {
+        const res = await authFetch(`/api/loyalty/members?search=${encodeURIComponent(code)}&limit=5`);
+        const json = await res.json();
+        const members: MemberSummary[] = json?.data?.members || [];
+        const upper = code.toUpperCase();
+        const exact =
+          members.find(
+            (m) =>
+              String(m.member_code || '').toUpperCase() === upper ||
+              String(m.rfid_tag_id || '').toUpperCase() === upper ||
+              String(m.phone || '') === code ||
+              String(m.nim || '').toUpperCase() === upper
+          ) || (members.length === 1 ? members[0] : null);
+
+        if (exact) {
+          bindMember(exact);
+        } else if (members.length > 0) {
+          setCustomerMode('member');
+          setMemberQuery(code);
+          setMemberResults(members);
+        } else {
+          setErrorMessage(`Identitas member atau voucher "${code}" tidak ditemukan.`);
+        }
+      } catch {
+        setErrorMessage('Gagal memindai identitas member.');
+      } finally {
+        setMemberSearching(false);
+      }
+    },
+    [bindMember, validateVoucherCode]
+  );
+
+  const handleQuickRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setQuickRegError('');
+    setQuickRegLoading(true);
+    try {
+      const res = await authFetch('/api/loyalty/members/quick-register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(quickRegForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setQuickRegError(data.message || 'Gagal mendaftarkan member cepat.');
+        return;
+      }
+      if (data.member) {
+        bindMember(data.member);
+      }
+      setQuickRegOpen(false);
+      setQuickRegForm({ nama: '', email: '', phone: '', member_type: 'STUDENT', nim: '' });
+      setSuccessMessage(data.message || 'Member baru berhasil terdaftar!');
+      setTimeout(() => setSuccessMessage(''), 5000);
+    } catch {
+      setQuickRegError('Gagal terhubung ke server.');
+    } finally {
+      setQuickRegLoading(false);
+    }
+  };
+
+  const confirmListVoucherLast4 = async () => {
+    if (!pendingListVoucher) return;
+    const expected = pendingListVoucher.code.slice(-4).toUpperCase();
+    if (voucherLast4Input.trim().toUpperCase() !== expected) {
+      setVoucherError(`4 karakter terakhir tidak cocok. Minta pelanggan membacakan 4 digit akhir kode voucher.`);
+      return;
+    }
+    await validateVoucherCode(pendingListVoucher.code, selectedMember?.user_id);
+  };
+
+  const resolvedCustomerName = selectedMember ? selectedMember.nama : manualCustomerName;
+
   const submitManualOrder = async () => {
-    if (!manualCustomerName || selectedItems.length === 0) return;
+    if (!resolvedCustomerName || selectedItems.length === 0) return;
     setManualSubmitting(true);
     setErrorMessage('');
     try {
-      // Build full item payload with name and price resolved from menuItems
-      const itemsPayload = selectedItems.map(cartItem => {
-        const menu = menuItems.find(m => m.id.toString() === cartItem.id.toString());
-        return {
-          id: cartItem.id,
-          name: menu?.name || 'Unknown',
-          price: menu?.price || 0,
-          quantity: cartItem.quantity
-        };
-      });
-
       const isPreorder = orderMode === 'preorder';
       const endpoint = isPreorder ? `/api/preorders/${selectedCampaignId}/orders` : '/api/orders/manual';
-      const payload = isPreorder ? {
-        customer_name: manualCustomerName,
-        customer_phone: manualCustomerPhone,
-        items: selectedItems,
-        payment_timing: paymentTiming,
-        payment_method: paymentMethod
-      } : {
-        customer_name: manualCustomerName,
-        items: itemsPayload,
-        payment_method: paymentMethod,
-        payment_status: paymentStatus,
-        amount_received: paymentMethod === 'Tunai' && paymentStatus === 'lunas' ? cashReceived : undefined,
-        source: selectedOutlet
-      };
+      const payload = isPreorder
+        ? {
+            user_id: selectedMember?.user_id || undefined,
+            customer_name: resolvedCustomerName,
+            customer_phone: selectedMember?.phone || manualCustomerPhone,
+            items: selectedItems,
+            payment_timing: paymentTiming,
+            payment_method: paymentMethod,
+          }
+        : {
+            user_id: selectedMember?.user_id || undefined,
+            customer_name: resolvedCustomerName,
+            voucher_code: appliedVoucher?.code || undefined,
+            items: cartItemsPayload,
+            payment_method: paymentMethod,
+            payment_status: paymentStatus,
+            amount_received: paymentMethod === 'Tunai' && paymentStatus === 'lunas' ? cashReceived : undefined,
+            source: selectedOutlet,
+          };
+
       const res = await authFetch(endpoint, {
         method: 'POST',
-        headers: { 
+        headers: {
           'Content-Type': 'application/json',
-          'x-user-name': user?.name || 'Kasir'
+          'x-user-name': user?.name || 'Kasir',
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
 
       if (res.ok) {
+        const earned = Number(data.points_earned || 0);
+        const pointsToast =
+          earned > 0 && resolvedCustomerName
+            ? ` · +${earned} poin ditambahkan ke akun ${resolvedCustomerName}!`
+            : '';
+
         setManualCustomerName('');
         setManualCustomerPhone('');
+        setSelectedMember(null);
+        setMemberActiveVouchers([]);
+        setAppliedVoucher(null);
+        setVoucherCodeInput('');
+        setVoucherError('');
         setSelectedItems([]);
         setPaymentMethod('Tunai');
         setPaymentStatus('belum_bayar');
         setCashReceived(0);
         setPaymentTiming('before_pickup');
-        setSuccessMessage(`Pesanan berhasil dibuat! Invoice: ${data.invoice_number}`);
-        setTimeout(() => setSuccessMessage(''), 5000);
+        setSuccessMessage(`Pesanan berhasil dibuat! Invoice: ${data.invoice_number}${pointsToast}`);
+        setTimeout(() => setSuccessMessage(''), 6000);
       } else {
         setErrorMessage(data.message || 'Gagal membuat pesanan');
       }
     } catch (err) {
-      console.error("Manual order failed:", err);
+      console.error('Manual order failed:', err);
       setErrorMessage('Gagal terhubung ke server');
     } finally {
       setManualSubmitting(false);
@@ -200,6 +567,8 @@ export default function ManualOrder() {
   const handleOutletChange = (outlet: 'ngolab' | 'coworking') => {
     setSelectedOutlet(outlet);
     setSelectedItems([]);
+    setAppliedVoucher(null);
+    setVoucherError('');
     setSearchMenu('');
     setSelectedCategory('Semua');
     setRetailOnly(false);
@@ -208,8 +577,24 @@ export default function ManualOrder() {
   const handleModeChange = (mode: 'regular' | 'preorder') => {
     setOrderMode(mode);
     setSelectedItems([]);
+    setAppliedVoucher(null);
+    setVoucherError('');
     setSearchMenu('');
     setSelectedCategory('Semua');
+  };
+
+  const switchCustomerMode = (mode: 'guest' | 'member') => {
+    setCustomerMode(mode);
+    if (mode === 'guest') {
+      setSelectedMember(null);
+      setMemberActiveVouchers([]);
+      setMemberResults([]);
+      setMemberQuery('');
+      setAppliedVoucher(null);
+      setVoucherCodeInput('');
+      setVoucherError('');
+      setManualCustomerName('');
+    }
   };
 
   return (
@@ -222,8 +607,30 @@ export default function ManualOrder() {
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white leading-tight">Point of Sale</h2>
             <div className="mt-1 flex items-center gap-1">
-              <button type="button" onClick={() => handleModeChange('regular')} className={cn('px-2.5 py-1 rounded text-[10px] font-bold', orderMode === 'regular' ? 'bg-primary text-primary-foreground' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400')}>Menu Tetap</button>
-              <button type="button" onClick={() => handleModeChange('preorder')} className={cn('px-2.5 py-1 rounded text-[10px] font-bold', orderMode === 'preorder' ? 'bg-primary text-primary-foreground' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400')}>Pre-order</button>
+              <button
+                type="button"
+                onClick={() => handleModeChange('regular')}
+                className={cn(
+                  'px-2.5 py-1 rounded text-[10px] font-bold',
+                  orderMode === 'regular'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                )}
+              >
+                Menu Tetap
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeChange('preorder')}
+                className={cn(
+                  'px-2.5 py-1 rounded text-[10px] font-bold',
+                  orderMode === 'preorder'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                )}
+              >
+                Pre-order
+              </button>
             </div>
           </div>
         </div>
@@ -233,7 +640,9 @@ export default function ManualOrder() {
             onClick={() => handleOutletChange('ngolab')}
             className={cn(
               'h-9 px-4 rounded-md text-xs font-semibold flex items-center gap-2 transition-colors',
-              selectedOutlet === 'ngolab' ? 'bg-white dark:bg-slate-700 text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
+              selectedOutlet === 'ngolab'
+                ? 'bg-white dark:bg-slate-700 text-primary shadow-sm'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
             )}
           >
             <Package size={15} /> Ngolab
@@ -242,7 +651,9 @@ export default function ManualOrder() {
             onClick={() => handleOutletChange('coworking')}
             className={cn(
               'h-9 px-4 rounded-md text-xs font-semibold flex items-center gap-2 transition-colors',
-              selectedOutlet === 'coworking' ? 'bg-white dark:bg-slate-700 text-primary shadow-sm' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
+              selectedOutlet === 'coworking'
+                ? 'bg-white dark:bg-slate-700 text-primary shadow-sm'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
             )}
           >
             <Coffee size={15} /> Coworking
@@ -250,7 +661,7 @@ export default function ManualOrder() {
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section className="min-h-0 flex flex-col border-r border-slate-200 dark:border-slate-800">
           <div className="bg-white dark:bg-slate-900/50 px-5 py-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
             {orderMode === 'preorder' && (
@@ -258,11 +669,11 @@ export default function ManualOrder() {
                 <label className="text-xs font-semibold text-slate-600 shrink-0">Program PO</label>
                 <select
                   value={selectedCampaignId}
-                  onChange={event => chooseCampaign(event.target.value)}
+                  onChange={(event) => chooseCampaign(event.target.value)}
                   className="flex-1 h-10 border border-slate-200 rounded-lg px-3 text-sm bg-white focus:outline-none focus:border-primary"
                 >
                   {preorderCampaigns.length === 0 && <option value="">Belum ada PO yang sedang dibuka</option>}
-                  {preorderCampaigns.map(campaign => (
+                  {preorderCampaigns.map((campaign) => (
                     <option key={campaign.id} value={campaign.id}>
                       {campaign.name} — penyajian {new Date(campaign.service_at).toLocaleString('id-ID')}
                     </option>
@@ -282,8 +693,22 @@ export default function ManualOrder() {
             </div>
 
             <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar">
-              {selectedOutlet === 'coworking' && <button type="button" onClick={() => { setRetailOnly(value => !value); setSelectedCategory('Semua'); }} className={cn('h-8 px-3.5 rounded-md whitespace-nowrap text-xs font-bold border', retailOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-amber-50 border-amber-200 text-amber-700')}>Pesanan Retail</button>}
-              {categories.map(category => (
+              {selectedOutlet === 'coworking' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRetailOnly((value) => !value);
+                    setSelectedCategory('Semua');
+                  }}
+                  className={cn(
+                    'h-8 px-3.5 rounded-md whitespace-nowrap text-xs font-bold border',
+                    retailOnly ? 'bg-amber-500 border-amber-500 text-white' : 'bg-amber-50 border-amber-200 text-amber-700'
+                  )}
+                >
+                  Pesanan Retail
+                </button>
+              )}
+              {categories.map((category) => (
                 <button
                   key={category}
                   onClick={() => setSelectedCategory(category)}
@@ -301,8 +726,11 @@ export default function ManualOrder() {
           </div>
 
           <div className="px-5 pt-3 xl:hidden">
-            <a href="#manual-order-checkout" className="flex items-center justify-between gap-3 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground">
-              <span>Lihat pesanan & pembayaran</span>
+            <a
+              href="#manual-order-checkout"
+              className="flex items-center justify-between gap-3 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
+            >
+              <span>Lihat pesanan &amp; pembayaran</span>
               <span>Rp {manualOrderTotal.toLocaleString()}</span>
             </a>
           </div>
@@ -320,8 +748,8 @@ export default function ManualOrder() {
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-4 gap-3">
-                {filteredMenu.map(item => {
-                  const cartItem = selectedItems.find(selected => selected.id.toString() === item.id.toString());
+                {filteredMenu.map((item) => {
+                  const cartItem = selectedItems.find((selected) => selected.id.toString() === item.id.toString());
                   return (
                     <button
                       type="button"
@@ -339,7 +767,9 @@ export default function ManualOrder() {
                             alt=""
                             className="relative w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
                             referrerPolicy="no-referrer"
-                            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                            }}
                           />
                         )}
                         {cartItem && (
@@ -351,7 +781,11 @@ export default function ManualOrder() {
                       <div className="p-3">
                         <div className="flex items-center justify-between gap-2">
                           <p className="text-[10px] uppercase tracking-wide text-slate-400 truncate">{item.category || 'Menu'}</p>
-                          {item.preorder && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">PO · sisa {item.stock}</span>}
+                          {item.preorder && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                              PO · sisa {item.stock}
+                            </span>
+                          )}
                         </div>
                         <h3 className="text-sm font-semibold text-slate-800 line-clamp-2 min-h-10 mt-1">{item.name}</h3>
                         <div className="flex items-center justify-between mt-2 gap-2">
@@ -378,7 +812,11 @@ export default function ManualOrder() {
             {selectedItems.length > 0 && (
               <button
                 type="button"
-                onClick={() => setSelectedItems([])}
+                onClick={() => {
+                  setSelectedItems([]);
+                  setAppliedVoucher(null);
+                  setVoucherError('');
+                }}
                 className="text-xs font-medium text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-md flex items-center gap-1.5"
               >
                 <Trash2 size={13} /> Kosongkan
@@ -386,21 +824,328 @@ export default function ManualOrder() {
             )}
           </div>
 
-          <div className="p-5 border-b border-slate-200 space-y-3">
-            <label className="block">
-              <span className="text-xs font-medium text-slate-600 mb-1.5 block">Pelanggan</span>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Nama atau nomor telepon"
-                  value={manualCustomerName}
-                  onChange={(event) => setManualCustomerName(event.target.value)}
-                  className="w-full h-10 bg-white border border-slate-200 rounded-lg pl-9 pr-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
-                />
+          {/* Toggle Tamu vs Member PointLab */}
+          <div className="p-4 border-b border-slate-200 space-y-3">
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+              <button
+                type="button"
+                onClick={() => switchCustomerMode('guest')}
+                className={cn(
+                  'py-1.5 px-2 rounded-md text-xs font-semibold transition-all',
+                  customerMode === 'guest' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                )}
+              >
+                Tamu (Non-Member)
+              </button>
+              <button
+                type="button"
+                onClick={() => switchCustomerMode('member')}
+                className={cn(
+                  'py-1.5 px-2 rounded-md text-xs font-semibold flex items-center justify-center gap-1 transition-all',
+                  customerMode === 'member' ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+                )}
+              >
+                <Crown size={13} /> Member PointLab
+              </button>
+            </div>
+
+            {customerMode === 'guest' ? (
+              <>
+                <label className="block">
+                  <span className="text-xs font-medium text-slate-600 mb-1.5 block">Pelanggan</span>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                    <input
+                      type="text"
+                      placeholder="Nama panggilan pelanggan"
+                      value={manualCustomerName}
+                      onChange={(event) => setManualCustomerName(event.target.value)}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-lg pl-9 pr-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                    />
+                  </div>
+                </label>
+                {orderMode === 'preorder' && (
+                  <label className="block">
+                    <span className="text-xs font-medium text-slate-600 mb-1.5 block">Nomor WhatsApp pelanggan</span>
+                    <input
+                      type="tel"
+                      placeholder="08xxxxxxxxxx"
+                      value={manualCustomerPhone}
+                      onChange={(event) => setManualCustomerPhone(event.target.value)}
+                      className="w-full h-10 bg-white border border-slate-200 rounded-lg px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                    />
+                  </label>
+                )}
+              </>
+            ) : (
+              <div className="space-y-2.5">
+                {!selectedMember ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">Cari / Scan Member atau Voucher</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickRegError('');
+                          setQuickRegOpen(true);
+                        }}
+                        className="text-[11px] font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1"
+                      >
+                        <UserPlus size={13} /> Daftar Cepat
+                      </button>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <div className="relative flex-1">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                        <input
+                          type="text"
+                          placeholder="HP / PL-xxx / NIM / Email / Scan..."
+                          value={memberQuery}
+                          onChange={(e) => setMemberQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAutoDetectScan(memberQuery);
+                            }
+                          }}
+                          className="w-full h-10 bg-white border border-slate-200 rounded-lg pl-8 pr-2.5 text-xs focus:outline-none focus:border-primary"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScannerTarget('auto');
+                          setScannerOpen(true);
+                        }}
+                        title="Scan QR/Barcode dengan Kamera"
+                        className="h-10 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center gap-1 text-xs font-semibold shrink-0"
+                      >
+                        <Camera size={15} /> Scan
+                      </button>
+                    </div>
+
+                    {memberSearching && (
+                      <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                        <RefreshCw size={12} className="animate-spin" /> Mencari member...
+                      </p>
+                    )}
+
+                    {memberResults.length > 0 && (
+                      <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white shadow-sm">
+                        {memberResults.map((m) => (
+                          <button
+                            type="button"
+                            key={m.user_id}
+                            onClick={() => bindMember(m)}
+                            className="w-full text-left px-3 py-2 hover:bg-orange-50/70 transition-colors flex items-center justify-between gap-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-slate-800 truncate">{m.nama}</p>
+                              <p className="text-[10px] text-slate-500 font-mono truncate">
+                                {m.member_code} · {maskPhone(m.phone)}
+                              </p>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                              {m.current_points.toLocaleString('id-ID')} pts
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  /* Kartu Konfirmasi Member */
+                  <div className="rounded-xl border border-orange-200 bg-gradient-to-br from-orange-50/80 to-amber-50/50 p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold text-slate-900 truncate">{selectedMember.nama}</span>
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-slate-700 border border-orange-200">
+                            {selectedMember.member_code}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          HP: {maskPhone(selectedMember.phone)} {selectedMember.nim ? `· NIM: ${selectedMember.nim}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedMember(null);
+                          setMemberActiveVouchers([]);
+                          setManualCustomerName('');
+                          setAppliedVoucher(null);
+                          setPendingListVoucher(null);
+                        }}
+                        className="text-[11px] font-semibold text-rose-600 hover:underline shrink-0"
+                      >
+                        Ganti
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                        <Crown size={11} /> {selectedMember.tier_name} ({selectedMember.multiplier}x)
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
+                        <Coins size={11} className="text-amber-500" /> {selectedMember.current_points.toLocaleString('id-ID')} pts
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200">
+                        <Ticket size={11} /> {selectedMember.active_vouchers_count} Voucher
+                      </span>
+                    </div>
+
+                    {selectedMember.email_verified === false && (
+                      <p className="text-[10px] text-amber-800 bg-amber-100/80 rounded-md px-2 py-1 flex items-center gap-1">
+                        <AlertCircle size={12} className="shrink-0" />
+                        Email belum terverifikasi (poin transaksi tetap masuk, redeem voucher terkunci).
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Voucher Member Section (Regular Mode) */}
+                {orderMode === 'regular' && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+                        <Ticket size={13} className="text-orange-500" /> Voucher Member
+                      </span>
+                      {appliedVoucher && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAppliedVoucher(null);
+                            setVoucherCodeInput('');
+                            setVoucherError('');
+                          }}
+                          className="text-[11px] font-semibold text-rose-600 hover:underline"
+                        >
+                          Hapus Voucher
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        placeholder="Kode VCH- / NGLB- / CODE-"
+                        value={voucherCodeInput}
+                        onChange={(e) => setVoucherCodeInput(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            validateVoucherCode(voucherCodeInput);
+                          }
+                        }}
+                        className="flex-1 h-9 bg-white border border-slate-200 rounded-lg px-2.5 text-xs font-mono uppercase focus:outline-none focus:border-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScannerTarget('voucher');
+                          setScannerOpen(true);
+                        }}
+                        title="Scan QR/Barcode Voucher"
+                        className="h-9 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center"
+                      >
+                        <Camera size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={voucherLoading || !voucherCodeInput.trim()}
+                        onClick={() => validateVoucherCode(voucherCodeInput)}
+                        className="h-9 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
+                      >
+                        {voucherLoading ? '...' : 'Pakai'}
+                      </button>
+                    </div>
+
+                    {/* Daftar voucher aktif member (dengan konfirmasi 4 digit akhir kode) */}
+                    {selectedMember && memberActiveVouchers.length > 0 && !appliedVoucher && (
+                      <div className="space-y-1.5">
+                        <p className="text-[10px] font-semibold text-slate-500">Voucher aktif milik {selectedMember.nama}:</p>
+                        <div className="max-h-28 overflow-y-auto space-y-1">
+                          {memberActiveVouchers.map((v) => (
+                            <button
+                              type="button"
+                              key={v.voucher_id}
+                              onClick={() => {
+                                setPendingListVoucher(v);
+                                setVoucherLast4Input('');
+                                setVoucherError('');
+                              }}
+                              className={cn(
+                                'w-full text-left px-2.5 py-1.5 rounded-lg border text-[11px] flex items-center justify-between gap-2 transition-colors',
+                                pendingListVoucher?.voucher_id === v.voucher_id
+                                  ? 'border-orange-500 bg-orange-50'
+                                  : 'border-slate-200 hover:bg-slate-50'
+                              )}
+                            >
+                              <span className="font-semibold text-slate-800 truncate">{v.title}</span>
+                              <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                                {v.code.slice(0, -4)}••••
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {pendingListVoucher && !appliedVoucher && (
+                      <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 space-y-1.5">
+                        <p className="text-[11px] font-semibold text-amber-900 flex items-center gap-1">
+                          <ShieldCheck size={13} /> Konfirmasi 4 digit akhir kode ({pendingListVoucher.title})
+                        </p>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={4}
+                            placeholder="4 digit akhir"
+                            value={voucherLast4Input}
+                            onChange={(e) => setVoucherLast4Input(e.target.value.toUpperCase())}
+                            className="flex-1 h-8 rounded-md border border-amber-300 bg-white px-2 text-xs font-mono uppercase"
+                          />
+                          <button
+                            type="button"
+                            onClick={confirmListVoucherLast4}
+                            className="h-8 px-2.5 rounded-md bg-amber-600 text-white text-[11px] font-bold"
+                          >
+                            Verifikasi
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {voucherError && (
+                      <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                        <AlertCircle size={12} className="shrink-0" /> {voucherError}
+                      </p>
+                    )}
+
+                    {appliedVoucher && (
+                      <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold flex items-center gap-1">
+                            <Gift size={13} /> {appliedVoucher.title}
+                          </span>
+                          <span className="text-[10px] font-mono font-bold">{appliedVoucher.code}</span>
+                        </div>
+                        {appliedVoucher.is_free_item ? (
+                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                            FREE ITEM: {appliedVoucher.free_item_name || appliedVoucher.title}
+                          </span>
+                        ) : (
+                          <p className="text-[11px]">
+                            Potongan diskon: <strong>-Rp {discountAmount.toLocaleString('id-ID')}</strong>
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </label>
-            {orderMode === 'preorder' && <label className="block"><span className="text-xs font-medium text-slate-600 mb-1.5 block">Nomor WhatsApp pelanggan</span><input type="tel" placeholder="08xxxxxxxxxx" value={manualCustomerPhone} onChange={event => setManualCustomerPhone(event.target.value)} className="w-full h-10 bg-white border border-slate-200 rounded-lg px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /></label>}
+            )}
           </div>
 
           <div className="flex-1 min-h-0 max-h-48 overflow-y-auto custom-scrollbar">
@@ -414,8 +1159,8 @@ export default function ManualOrder() {
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {selectedItems.map(cartItem => {
-                  const menu = menuItems.find(item => item.id.toString() === cartItem.id.toString());
+                {selectedItems.map((cartItem) => {
+                  const menu = menuItems.find((item) => item.id.toString() === cartItem.id.toString());
                   if (!menu) return null;
                   return (
                     <motion.div
@@ -467,8 +1212,8 @@ export default function ManualOrder() {
                 { value: 'Tunai', label: 'Tunai', icon: Banknote },
                 { value: 'QRIS', label: 'QRIS', icon: CreditCard },
                 { value: 'Transfer', label: 'Transfer', icon: CreditCard },
-                { value: 'Debit', label: 'Debit', icon: CreditCard }
-              ].map(method => (
+                { value: 'Debit', label: 'Debit', icon: CreditCard },
+              ].map((method) => (
                 <button
                   type="button"
                   key={method.value}
@@ -489,8 +1234,26 @@ export default function ManualOrder() {
               <div className="space-y-2">
                 <p className="text-xs font-medium text-slate-500">Waktu pembayaran PO</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setPaymentTiming('before_pickup')} className={cn('p-2.5 rounded-lg border text-xs font-semibold', paymentTiming === 'before_pickup' ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 text-slate-600')}>Bayar sebelum pengambilan</button>
-                  <button type="button" onClick={() => setPaymentTiming('on_pickup')} className={cn('p-2.5 rounded-lg border text-xs font-semibold', paymentTiming === 'on_pickup' ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 text-slate-600')}>Bayar saat/setelah pengambilan</button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTiming('before_pickup')}
+                    className={cn(
+                      'p-2.5 rounded-lg border text-xs font-semibold',
+                      paymentTiming === 'before_pickup' ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 text-slate-600'
+                    )}
+                  >
+                    Bayar sebelum pengambilan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentTiming('on_pickup')}
+                    className={cn(
+                      'p-2.5 rounded-lg border text-xs font-semibold',
+                      paymentTiming === 'on_pickup' ? 'border-primary bg-primary/10 text-primary' : 'border-slate-200 text-slate-600'
+                    )}
+                  >
+                    Bayar saat/setelah pengambilan
+                  </button>
                 </div>
               </div>
             ) : (
@@ -523,19 +1286,47 @@ export default function ManualOrder() {
 
             {orderMode === 'regular' && paymentMethod === 'Tunai' && paymentStatus === 'lunas' && (
               <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs font-medium text-slate-500">Uang diterima
-                  <input type="number" min={manualOrderTotal} value={cashReceived || ''} onChange={event => setCashReceived(Number(event.target.value))} className="mt-1 w-full h-10 border border-slate-200 rounded-lg px-3 text-sm" placeholder="Contoh: 100000" />
+                <label className="text-xs font-medium text-slate-500">
+                  Uang diterima
+                  <input
+                    type="number"
+                    min={manualOrderTotal}
+                    value={cashReceived || ''}
+                    onChange={(event) => setCashReceived(Number(event.target.value))}
+                    className="mt-1 w-full h-10 border border-slate-200 rounded-lg px-3 text-sm"
+                    placeholder="Contoh: 100000"
+                  />
                 </label>
-                <div className="rounded-lg bg-emerald-50 px-3 py-2"><p className="text-xs text-emerald-700">Kembalian</p><p className="text-lg font-bold text-emerald-800">Rp {Math.max(0, cashReceived - manualOrderTotal).toLocaleString('id-ID')}</p></div>
+                <div className="rounded-lg bg-emerald-50 px-3 py-2">
+                  <p className="text-xs text-emerald-700">Kembalian</p>
+                  <p className="text-lg font-bold text-emerald-800">
+                    Rp {Math.max(0, cashReceived - manualOrderTotal).toLocaleString('id-ID')}
+                  </p>
+                </div>
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 flex items-end justify-between">
-              <div>
-                <p className="text-xs text-slate-500">Total pembayaran</p>
-                <p className="text-2xl font-bold text-slate-900 mt-0.5">Rp {manualOrderTotal.toLocaleString()}</p>
+            {/* Rincian Subtotal, Diskon, dan Total pembayaran */}
+            <div className="pt-3 border-t border-slate-100 space-y-1.5">
+              {(discountAmount > 0 || appliedVoucher?.is_free_item) && (
+                <>
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span>Subtotal</span>
+                    <span>Rp {manualOrderSubtotal.toLocaleString('id-ID')}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-emerald-600 font-semibold">
+                    <span>{appliedVoucher?.is_free_item ? `Reward (${appliedVoucher.free_item_name || appliedVoucher.title})` : 'Diskon Voucher'}</span>
+                    <span>{appliedVoucher?.is_free_item ? 'FREE' : `-Rp ${discountAmount.toLocaleString('id-ID')}`}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-xs text-slate-500">Total pembayaran</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-0.5">Rp {manualOrderTotal.toLocaleString()}</p>
+                </div>
+                <p className="text-xs text-slate-400">{selectedItems.reduce((total, item) => total + item.quantity, 0)} item</p>
               </div>
-              <p className="text-xs text-slate-400">{selectedItems.reduce((total, item) => total + item.quantity, 0)} item</p>
             </div>
 
             {successMessage && (
@@ -544,7 +1335,7 @@ export default function ManualOrder() {
                 animate={{ opacity: 1, y: 0 }}
                 className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-xs font-medium flex items-center gap-2"
               >
-                <Check size={15} /> {successMessage}
+                <Check size={15} className="shrink-0" /> <span>{successMessage}</span>
               </motion.div>
             )}
 
@@ -560,7 +1351,12 @@ export default function ManualOrder() {
 
             <button
               type="button"
-              disabled={!manualCustomerName || selectedItems.length === 0 || manualSubmitting || (orderMode === 'preorder' && !selectedCampaignId)}
+              disabled={
+                !resolvedCustomerName ||
+                selectedItems.length === 0 ||
+                manualSubmitting ||
+                (orderMode === 'preorder' && !selectedCampaignId)
+              }
               onClick={submitManualOrder}
               className="w-full h-12 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
@@ -570,6 +1366,133 @@ export default function ManualOrder() {
           </div>
         </aside>
       </div>
+
+      {/* Modal Quick Register Member POS */}
+      {quickRegOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setQuickRegOpen(false)}
+        >
+          <div
+            className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Daftar Member Cepat (Kasir)</h3>
+                <p className="text-xs text-slate-500">
+                  Poin transaksi langsung aktif. OTP aktivasi dikirim ke email untuk syarat redeem voucher.
+                </p>
+              </div>
+              <button type="button" onClick={() => setQuickRegOpen(false)} className="p-1 text-slate-400 hover:text-slate-700">
+                <X size={18} />
+              </button>
+            </div>
+
+            {quickRegError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">{quickRegError}</div>
+            )}
+
+            <form onSubmit={handleQuickRegister} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-lg">
+                {(['STUDENT', 'GENERAL'] as const).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setQuickRegForm((f) => ({ ...f, member_type: t }))}
+                    className={cn(
+                      'py-1.5 rounded-md text-xs font-bold',
+                      quickRegForm.member_type === t ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-500'
+                    )}
+                  >
+                    {t === 'STUDENT' ? 'Mahasiswa' : 'Umum'}
+                  </button>
+                ))}
+              </div>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Nama Lengkap *
+                <input
+                  type="text"
+                  required
+                  value={quickRegForm.nama}
+                  onChange={(e) => setQuickRegForm((f) => ({ ...f, nama: e.target.value }))}
+                  placeholder="Contoh: Andi Pratama"
+                  className="mt-1 w-full h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Email Aktif *
+                <input
+                  type="email"
+                  required
+                  value={quickRegForm.email}
+                  onChange={(e) => setQuickRegForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="andi@email.com"
+                  className="mt-1 w-full h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                No. HP / WhatsApp *
+                <input
+                  type="tel"
+                  required
+                  value={quickRegForm.phone}
+                  onChange={(e) => setQuickRegForm((f) => ({ ...f, phone: e.target.value }))}
+                  placeholder="0812xxxxxxxx"
+                  className="mt-1 w-full h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                NIM {quickRegForm.member_type === 'STUDENT' ? '(Opsional / disarankan)' : '(Opsional)'}
+                <input
+                  type="text"
+                  value={quickRegForm.nim}
+                  onChange={(e) => setQuickRegForm((f) => ({ ...f, nim: e.target.value }))}
+                  placeholder="6701xxxxxx"
+                  className="mt-1 w-full h-10 rounded-lg border border-slate-200 px-3 text-sm font-normal"
+                />
+              </label>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setQuickRegOpen(false)}
+                  className="h-10 px-4 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickRegLoading}
+                  className="h-10 px-5 rounded-lg bg-orange-500 text-white text-xs font-bold hover:bg-orange-600 disabled:opacity-40"
+                >
+                  {quickRegLoading ? 'Mendaftarkan...' : 'Simpan & Pilih Member'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Kamera Scanner (QR + CODE128) */}
+      <CameraScannerModal
+        open={scannerOpen}
+        title={scannerTarget === 'voucher' ? 'Scan QR / Barcode Voucher' : 'Scan Kartu Member / Voucher'}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(decoded) => {
+          setScannerOpen(false);
+          if (scannerTarget === 'voucher') {
+            setVoucherCodeInput(decoded.toUpperCase());
+            validateVoucherCode(decoded);
+          } else {
+            handleAutoDetectScan(decoded);
+          }
+        }}
+      />
     </div>
   );
 }

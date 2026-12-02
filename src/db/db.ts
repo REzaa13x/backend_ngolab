@@ -112,6 +112,14 @@ export async function testDbConnection() {
         await connection.query("ALTER TABLE users ADD UNIQUE INDEX uniq_users_email (email)");
         console.log("✅ Added unique index 'uniq_users_email' to 'users'");
       }
+
+      const hasEmailVerifiedAt = columns.some((c: any) => c.Field === "email_verified_at");
+      if (!hasEmailVerifiedAt) {
+        await connection.query("ALTER TABLE users ADD COLUMN email_verified_at DATETIME DEFAULT NULL AFTER email");
+        // Backfill akun lama yang sudah punya email sebelum fitur OTP aktif agar tidak terkunci
+        await connection.query("UPDATE users SET email_verified_at = COALESCE(created_at, NOW()) WHERE email IS NOT NULL AND email_verified_at IS NULL");
+        console.log("✅ Added column 'email_verified_at' to 'users'");
+      }
     } catch (migErr: any) {
       console.warn("⚠️ Users Migration warning:", migErr.message);
       throw migErr;
@@ -189,6 +197,12 @@ export async function testDbConnection() {
       if (!orderFields.has('payment_proof')) await connection.query("ALTER TABLE orders ADD COLUMN payment_proof VARCHAR(500) DEFAULT NULL AFTER payment_method");
       if (!orderFields.has('payment_proof_url')) await connection.query("ALTER TABLE orders ADD COLUMN payment_proof_url VARCHAR(500) DEFAULT NULL AFTER payment_proof");
       if (!orderFields.has('payment_proof_uploaded_at')) await connection.query("ALTER TABLE orders ADD COLUMN payment_proof_uploaded_at DATETIME DEFAULT NULL AFTER payment_proof_url");
+      if (!orderFields.has('subtotal_price')) await connection.query("ALTER TABLE orders ADD COLUMN subtotal_price INT DEFAULT NULL AFTER total_price");
+      if (!orderFields.has('discount_amount')) await connection.query("ALTER TABLE orders ADD COLUMN discount_amount INT NOT NULL DEFAULT 0 AFTER subtotal_price");
+      if (!orderFields.has('voucher_code')) await connection.query("ALTER TABLE orders ADD COLUMN voucher_code VARCHAR(100) DEFAULT NULL AFTER discount_amount");
+      if (!orderFields.has('voucher_source')) await connection.query("ALTER TABLE orders ADD COLUMN voucher_source ENUM('user_vouchers', 'redemptions') DEFAULT NULL AFTER voucher_code");
+      if (!orderFields.has('voucher_id')) await connection.query("ALTER TABLE orders ADD COLUMN voucher_id VARCHAR(100) DEFAULT NULL AFTER voucher_source");
+      if (!orderFields.has('created_by_staff_id')) await connection.query("ALTER TABLE orders ADD COLUMN created_by_staff_id VARCHAR(50) DEFAULT NULL AFTER voucher_id");
       // Pencarian referensi bukti pembayaran terjadi pada setiap permintaan gambar; tanpa indeks
       // kueri dua-kolom selalu memindai seluruh tabel orders.
       const [orderIndexes]: any = await connection.query("SHOW INDEX FROM orders");
@@ -881,6 +895,25 @@ export async function testDbConnection() {
 
       // Pastikan avatar_url mendukung data URL maupun path file
       await connection.query("ALTER TABLE `users` MODIFY COLUMN `avatar_url` MEDIUMTEXT NULL").catch(() => {});
+
+      // Tabel OTP email (REGISTER, VERIFY_EMAIL, RESET_PASSWORD)
+      await connection.query(`
+        CREATE TABLE IF NOT EXISTS \`email_otps\` (
+          \`id\` VARCHAR(50) NOT NULL,
+          \`email\` VARCHAR(150) NOT NULL,
+          \`purpose\` ENUM('REGISTER', 'VERIFY_EMAIL', 'RESET_PASSWORD') NOT NULL,
+          \`otp_hash\` VARCHAR(128) NOT NULL COMMENT 'HMAC-SHA256(otp, secret), bukan plaintext',
+          \`payload_json\` JSON DEFAULT NULL COMMENT 'Draft data registrasi ter-hash passwordnya sebelum diverifikasi',
+          \`attempts\` INT NOT NULL DEFAULT 0,
+          \`max_attempts\` INT NOT NULL DEFAULT 5,
+          \`expires_at\` DATETIME NOT NULL,
+          \`consumed_at\` DATETIME DEFAULT NULL,
+          \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (\`id\`),
+          KEY \`idx_email_otps_lookup\` (\`email\`, \`purpose\`, \`consumed_at\`),
+          KEY \`idx_email_otps_expires\` (\`expires_at\`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
 
       console.log("✅ Membership and Loyalty Upgrade tables verified/created");
     } catch (err: any) {

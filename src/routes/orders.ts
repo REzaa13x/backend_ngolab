@@ -10,7 +10,8 @@ import { canUseGenericOrderStatus } from "../lib/preorderRules.js";
 import { bulkCompleteMessage, normalizeBulkStatuses, planBulkComplete } from "../lib/bulkComplete.js";
 import { getVerifiedActor, requireRoles } from "../middleware/authSession.js";
 import { consumeInventoryForOrder, emitInventoryChanges, restoreInventoryForOrder } from "../lib/inventoryDb.js";
-import { processLoyaltyPoints, awardOrderPoints } from "../lib/loyaltyHelper.js";
+import { awardOrderPoints } from "../lib/loyaltyHelper.js";
+import { consumeResolvedVoucher, resolveMemberVoucherByCode, restoreOrderVoucher } from "../lib/voucherResolver.js";
 import { buildOrderItemInsert, externalOrderPaymentState, normalizeExternalOrderItems, orderItemColumnNames } from "../lib/orderItems.js";
 import {
   buildPaymentProofFile,
@@ -184,23 +185,74 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
   const connection = await db.getConnection();
   try {
     await connection.beginTransaction();
-    const { customer_name, items, payment_method, payment_status, source, user_id, amount_received } = req.body;
+    const { customer_name, items, payment_method, payment_status, source, user_id, voucher_code, amount_received } = req.body;
 
     if (!customer_name || !items || items.length === 0) {
+      await connection.rollback();
       return res.status(400).json({ message: "Data pesanan tidak lengkap" });
     }
 
-    let totalPrice = 0;
+    let subtotalPrice = 0;
     const orderItems = items.map((item: any) => {
-      totalPrice += (item.price * item.quantity);
+      subtotalPrice += (Number(item.price) * Number(item.quantity));
       return {
         menu_id: item.id || null,
         item_name: item.name,
-        quantity: item.quantity,
-        price: item.price
+        quantity: Number(item.quantity),
+        price: Number(item.price),
+        category: item.category || undefined,
       };
     });
 
+    const auth = (req as any).auth;
+    const createdByStaffId = auth?.id ? String(auth.id) : null;
+    let effectiveUserId: string | null = user_id ? String(user_id) : null;
+    let discountAmount = 0;
+    let appliedVoucherCode: string | null = null;
+    let appliedVoucherSource: 'user_vouchers' | 'redemptions' | null = null;
+    let appliedVoucherId: string | null = null;
+
+    if (voucher_code && String(voucher_code).trim()) {
+      const itemsWithCategories = await Promise.all(
+        orderItems.map(async (item: any) => {
+          if (item.category !== undefined || !item.menu_id) {
+            return { id: item.menu_id, menu_id: item.menu_id, name: item.item_name, category: item.category };
+          }
+          const [mRows]: any = await connection.query("SELECT category FROM menus WHERE id = ? LIMIT 1", [item.menu_id]);
+          return {
+            id: item.menu_id,
+            menu_id: item.menu_id,
+            name: item.item_name,
+            category: mRows[0]?.category || undefined,
+          };
+        })
+      );
+
+      const resolvedVoucher = await resolveMemberVoucherByCode(connection, {
+        code: String(voucher_code),
+        userId: effectiveUserId || undefined,
+        items: itemsWithCategories,
+        subtotal: subtotalPrice,
+        forUpdate: true,
+      });
+
+      if (!effectiveUserId) {
+        effectiveUserId = resolvedVoucher.owner.user_id;
+      }
+
+      discountAmount = resolvedVoucher.computed_discount;
+      appliedVoucherCode = resolvedVoucher.code;
+      appliedVoucherSource = resolvedVoucher.source;
+      appliedVoucherId = resolvedVoucher.voucher_id;
+
+      await consumeResolvedVoucher(connection, {
+        source: resolvedVoucher.source,
+        voucherId: resolvedVoucher.voucher_id,
+        staffId: createdByStaffId,
+      });
+    }
+
+    const totalPrice = Math.max(0, subtotalPrice - discountAmount);
     const orderId = Date.now().toString();
     const invoiceNumber = `INV-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
     // Status 'menunggu' agar masuk ke KDS kolom "Pesanan Masuk" — koki yang akan memulai
@@ -215,13 +267,27 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
     const finalSource = 'manual';
 
     await connection.query(
-      `INSERT INTO orders (id, user_id, customer_name, invoice_number, total_price, status, payment_status, payment_method, amount_paid, external_id, source, outlet)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO orders (id, user_id, customer_name, invoice_number, total_price, subtotal_price, discount_amount, voucher_code, voucher_source, voucher_id, created_by_staff_id, status, payment_status, payment_method, amount_paid, external_id, source, outlet)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        orderId, 
-        user_id || null, // manual order bisa disertakan user_id member
-        customer_name, invoiceNumber, totalPrice, status, finalPaymentStatus, 
-        payment_method || 'Tunai', amountPaid, "MANUAL", finalSource, finalOutlet
+        orderId,
+        effectiveUserId,
+        customer_name,
+        invoiceNumber,
+        totalPrice,
+        subtotalPrice,
+        discountAmount,
+        appliedVoucherCode,
+        appliedVoucherSource,
+        appliedVoucherId,
+        createdByStaffId,
+        status,
+        finalPaymentStatus,
+        payment_method || 'Tunai',
+        amountPaid,
+        "MANUAL",
+        finalSource,
+        finalOutlet
       ]
     );
 
@@ -258,9 +324,10 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
       actor
     );
     
-    if (finalPaymentStatus === 'lunas' && user_id) {
-      await processLoyaltyPoints(connection, orderId, user_id, customer_name, invoiceNumber, totalPrice);
-      await awardOrderPoints(connection, { orderId, userId: user_id, userName: customer_name, invoiceNumber, totalPrice });
+    let pointsEarned = 0;
+    if (finalPaymentStatus === 'lunas' && effectiveUserId) {
+      const awardResult = await awardOrderPoints(connection, { orderId, userId: effectiveUserId, userName: customer_name, invoiceNumber, totalPrice });
+      pointsEarned = awardResult.earnedPoints;
     }
     
     await connection.commit();
@@ -283,7 +350,7 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
       emitInventoryChanges(io, inventoryChanges);
     }
 
-    res.status(201).json({ ...insertedOrder[0], amount_received: amountPaid, change_amount: Math.max(0, amountPaid - totalPrice) });
+    res.status(201).json({ ...insertedOrder[0], points_earned: pointsEarned, amount_received: amountPaid, change_amount: Math.max(0, amountPaid - totalPrice) });
   } catch (err: any) {
     await connection.rollback();
     res.status(err.statusCode || 500).json({ message: err.statusCode ? err.message : "Gagal membuat pesanan", ...(err.statusCode ? {} : { error: err.message }) });
@@ -605,13 +672,13 @@ router.post("/:id/verify", requirePaymentStaff, async (req: Request, res: Respon
       [amountPaid, paymentMethod, id]
     );
 
-    // Koin Cashback Logic terpusat & Poin Loyalty
+    // Koin Cashback Logic terpusat & Poin Loyalty (single source of truth via awardOrderPoints)
     let cashback = 0;
     if (order.user_id) {
       const [users]: any = await connection.query("SELECT nama FROM users WHERE id = ?", [order.user_id]);
       const userName = users && users.length > 0 ? users[0].nama : "Pelanggan";
-      cashback = await processLoyaltyPoints(connection, order.id, order.user_id, userName, order.invoice_number, order.total_price);
-      await awardOrderPoints(connection, { orderId: order.id, userId: order.user_id, userName, invoiceNumber: order.invoice_number, totalPrice: order.total_price });
+      const awardResult = await awardOrderPoints(connection, { orderId: order.id, userId: order.user_id, userName, invoiceNumber: order.invoice_number, totalPrice: order.total_price });
+      cashback = awardResult.earnedPoints;
     }
 
     await connection.commit();
@@ -653,6 +720,12 @@ router.post("/:id/reject", requirePaymentStaff, async (req: Request, res: Respon
     }
     const actor = getVerifiedActor(req);
     const inventoryChanges = await restoreInventoryForOrder(connection, req.params.id, actor);
+    if (orders[0].voucher_source && orders[0].voucher_id) {
+      await restoreOrderVoucher(connection, {
+        voucherSource: orders[0].voucher_source,
+        voucherId: orders[0].voucher_id,
+      });
+    }
     await connection.query("UPDATE orders SET payment_status = 'ditolak', status = 'dibatalkan' WHERE id = ?", [req.params.id]);
     await connection.commit();
     const [updatedOrder]: any = await db.query("SELECT *, UNIX_TIMESTAMP(created_at) AS created_at_epoch FROM orders WHERE id = ?", [req.params.id]);
@@ -712,8 +785,8 @@ router.patch("/:id/payment-status", requirePaymentStaff, async (req: Request, re
     if (payment_status === 'lunas' && order.payment_status !== 'lunas' && order.user_id) {
       const [users]: any = await connection.query("SELECT nama FROM users WHERE id = ?", [order.user_id]);
       const userName = users && users.length > 0 ? users[0].nama : "Pelanggan";
-      cashback = await processLoyaltyPoints(connection, order.id, order.user_id, userName, order.invoice_number, order.total_price);
-      await awardOrderPoints(connection, { orderId: order.id, userId: order.user_id, userName, invoiceNumber: order.invoice_number, totalPrice: order.total_price });
+      const awardResult = await awardOrderPoints(connection, { orderId: order.id, userId: order.user_id, userName, invoiceNumber: order.invoice_number, totalPrice: order.total_price });
+      cashback = awardResult.earnedPoints;
     }
 
     await connection.commit();
@@ -831,7 +904,15 @@ router.patch("/:id/status", requireOrderStaff, async (req: Request, res: Respons
       );
       if (!result.affectedRows) { await connection.rollback(); return res.status(409).json({ message: 'Status PO berubah; muat ulang sebelum mencoba lagi' }); }
     } else {
-      if (status === 'dibatalkan') inventoryChanges = await restoreInventoryForOrder(connection, req.params.id, getVerifiedActor(req));
+      if (status === 'dibatalkan') {
+        inventoryChanges = await restoreInventoryForOrder(connection, req.params.id, getVerifiedActor(req));
+        if (identity.voucher_source && identity.voucher_id && String(identity.payment_status || '').toLowerCase() !== 'lunas' && String(identity.status || '').toLowerCase() !== 'dibatalkan') {
+          await restoreOrderVoucher(connection, {
+            voucherSource: identity.voucher_source,
+            voucherId: identity.voucher_id,
+          });
+        }
+      }
       await connection.query("UPDATE orders SET status = ? WHERE id = ?", [status, req.params.id]);
     }
     await connection.commit();

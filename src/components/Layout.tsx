@@ -4,6 +4,7 @@ import LiveClock from './LiveClock';
 import Dashboard from './Dashboard';
 import OrderManagement from './OrderManagement';
 import ManualOrder from './ManualOrder';
+import VoucherDesk from './VoucherDesk';
 import UserManagement from './UserManagement';
 import KDS from './KDS';
 import PromotionManagement from './PromotionManagement';
@@ -174,6 +175,7 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
     'dashboard': 'Ringkasan Dasbor',
     'orders': 'Verifikasi & Transaksi',
     'manual-order': 'Buat Pesanan Manual',
+    'voucher-desk': 'Validasi & Tukar Voucher',
     'reports': 'Analisis & Laporan',
     'users': 'Database Pengguna',
     'kds': 'Sistem Tampilan Dapur',
@@ -197,6 +199,7 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
       case 'dashboard': return <Dashboard />;
       case 'orders': return <OrderManagement />;
       case 'manual-order': return <ManualOrder />;
+      case 'voucher-desk': return <VoucherDesk />;
       case 'reports': return <SalesReport />;
       case 'stock': return <StockManagement />;
       case 'staff': return <StaffManagement />;

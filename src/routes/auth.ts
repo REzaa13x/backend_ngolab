@@ -7,6 +7,8 @@ import { getAuthTokenSecret, issueAuthToken, isRoleAllowed } from "../lib/authTo
 import { requireAuthenticated } from "../middleware/authSession.js";
 import { ensureMemberForUser, getMemberProfile } from "../lib/membershipService.js";
 import { isPublicStaffRole, PUBLIC_STAFF_ROLES } from "../lib/staffRegistration.js";
+import { createEmailOtp, maskEmail, verifyEmailOtp } from "../lib/emailOtpService.js";
+import { sendOtpEmail } from "../lib/emailService.js";
 
 const router = Router();
 
@@ -30,7 +32,7 @@ router.post("/login", async (req: Request, res: Response) => {
     let customer: any = null;
     if (candidatePhone || normalizedEmail || loginIdentifier) {
       const [customers]: any = await db.query(
-        `SELECT id, nama, nim, coin_balance, avatar_url, phone, role, email, rfid_tag_id, password_hash 
+        `SELECT id, nama, nim, coin_balance, avatar_url, phone, role, email, email_verified_at, rfid_tag_id, password_hash 
          FROM users 
          WHERE phone = ? OR nim = ? OR email = ? OR id = ? 
          LIMIT 1`,
@@ -80,6 +82,8 @@ router.post("/login", async (req: Request, res: Response) => {
         avatar_url: customer.avatar_url,
         phone: customer.phone || "",
         email: customer.email || "",
+        email_verified_at: customer.email_verified_at || null,
+        emailVerified: Boolean(customer.email_verified_at),
         role: customer.role || "Pelanggan",
         rfid_tag_id: customer.rfid_tag_id || "",
         memberId: member.id,
@@ -352,12 +356,12 @@ router.post("/change-password", requireAuthenticated, async (req: Request, res: 
   }
 });
 
-// POST /api/auth/forgot-password — Permintaan reset password via Email / NIM / No HP
+// POST /api/auth/forgot-password — Permintaan reset password via Email OTP
 router.post("/forgot-password", async (req: Request, res: Response) => {
   try {
     const rawIdentifier = String(req.body.identifier || req.body.email || req.body.nim || "").trim();
     if (!rawIdentifier) {
-      return res.status(400).json({ success: false, message: "Email atau NIM wajib diisi." });
+      return res.status(400).json({ success: false, message: "Email, NIM, atau No. HP wajib diisi." });
     }
     const clean = rawIdentifier.toLowerCase();
     const [users]: any = await db.query(
@@ -368,17 +372,454 @@ router.post("/forgot-password", async (req: Request, res: Response) => {
       ? await db.query("SELECT id, name AS nama, email FROM staff WHERE LOWER(email) = ? OR phone = ? LIMIT 1", [clean, rawIdentifier])
       : [[]];
 
+    const isStaffAccount = users.length === 0 && staffRows.length > 0;
     const found = users[0] || staffRows[0];
     if (!found) {
-      return res.status(404).json({ success: false, message: "Akun dengan Email atau NIM tersebut tidak ditemukan." });
+      return res.status(404).json({ success: false, message: "Akun dengan Email, NIM, atau No. HP tersebut tidak ditemukan." });
+    }
+
+    const targetEmail = normalizeEmail(found.email);
+    if (!targetEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "Akun ini belum memiliki email terdaftar. Silakan hubungi kasir atau admin untuk bantuan.",
+      });
+    }
+
+    const created = await createEmailOtp({
+      email: targetEmail,
+      purpose: "RESET_PASSWORD",
+      payloadJson: {
+        account_type: isStaffAccount ? "staff" : "users",
+        account_id: found.id,
+      },
+    });
+
+    await sendOtpEmail({
+      to: targetEmail,
+      otp: created.otp,
+      purpose: "RESET_PASSWORD",
+      recipientName: found.nama,
+    });
+
+    return res.json({
+      success: true,
+      message: `Kode OTP reset password telah dikirim ke ${maskEmail(targetEmail)}.`,
+      email: targetEmail,
+      maskedEmail: maskEmail(targetEmail),
+      expiresInSeconds: created.expiresInSeconds,
+      resendAfterSeconds: created.resendAfterSeconds,
+    });
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      retryAfterSeconds: err?.retryAfterSeconds,
+      message: err?.statusCode ? err.message : "Gagal memproses permintaan reset password",
+      ...(err?.statusCode ? {} : { error: err.message }),
+    });
+  }
+});
+
+// POST /api/auth/reset-password — Verifikasi OTP dan atur ulang password
+router.post("/reset-password", async (req: Request, res: Response) => {
+  try {
+    const rawIdentifier = String(req.body.email || req.body.identifier || "").trim();
+    const otp = String(req.body.otp || req.body.code || "").trim();
+    const newPassword = String(req.body.new_password ?? req.body.newPassword ?? req.body.password ?? "");
+
+    if (!rawIdentifier || !otp) {
+      return res.status(400).json({ success: false, message: "Email dan kode OTP wajib diisi." });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: "Password baru minimal 6 karakter." });
+    }
+
+    let targetEmail = normalizeEmail(rawIdentifier.includes("@") ? rawIdentifier : "");
+    if (!targetEmail) {
+      const clean = rawIdentifier.toLowerCase();
+      const [users]: any = await db.query(
+        "SELECT email FROM users WHERE LOWER(email) = ? OR LOWER(nim) = ? OR phone = ? LIMIT 1",
+        [clean, clean, rawIdentifier]
+      );
+      const [staffRows]: any = users.length === 0
+        ? await db.query("SELECT email FROM staff WHERE LOWER(email) = ? OR phone = ? LIMIT 1", [clean, rawIdentifier])
+        : [[]];
+      targetEmail = normalizeEmail(users[0]?.email || staffRows[0]?.email);
+    }
+
+    if (!targetEmail) {
+      return res.status(404).json({ success: false, message: "Email akun tidak ditemukan." });
+    }
+
+    const verified = await verifyEmailOtp({
+      email: targetEmail,
+      purpose: "RESET_PASSWORD",
+      otp,
+    });
+
+    const hashed = await hashPassword(newPassword);
+    const accountType = verified.payload?.account_type;
+    const accountId = verified.payload?.account_id;
+
+    if (accountType === "staff" && accountId) {
+      await db.query("UPDATE staff SET password_hash = ? WHERE id = ?", [hashed, accountId]);
+    } else if (accountId) {
+      await db.query(
+        "UPDATE users SET password_hash = ?, password_plain = NULL, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?",
+        [hashed, accountId]
+      );
+    } else {
+      const [userRes]: any = await db.query(
+        "UPDATE users SET password_hash = ?, password_plain = NULL, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE email = ?",
+        [hashed, targetEmail]
+      );
+      if (!userRes?.affectedRows) {
+        await db.query("UPDATE staff SET password_hash = ? WHERE email = ?", [hashed, targetEmail]);
+      }
+    }
+
+    await addAuditLog("Sistem", "Reset Password OTP", `Reset password berhasil untuk ${targetEmail}`);
+
+    return res.json({
+      success: true,
+      message: "Password berhasil direset. Silakan masuk dengan password baru Anda.",
+    });
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      message: err?.statusCode ? err.message : "Gagal mereset password",
+      ...(err?.statusCode ? {} : { error: err.message }),
+    });
+  }
+});
+
+// POST /api/auth/register-otp/request — Kirim OTP 6-digit untuk pendaftaran member organik
+router.post("/register-otp/request", async (req: Request, res: Response) => {
+  try {
+    const rawName = req.body.nama || req.body.name;
+    const nama = rawName ? String(rawName).trim() : "";
+    const normalizedEmail = normalizeEmail(req.body.email);
+    const contactPhone = String(req.body.phone_number || req.body.phone || "").trim();
+    const rawMemberType = String(req.body.member_type || req.body.memberType || "").trim().toUpperCase();
+    const nim = req.body.nim ? String(req.body.nim).trim() : null;
+    const password = String(req.body.password || "");
+
+    const memberType = rawMemberType === "GENERAL" || rawMemberType === "LECTURER" || rawMemberType === "STUDENT"
+      ? rawMemberType
+      : (nim ? "STUDENT" : "GENERAL");
+
+    if (!nama) {
+      return res.status(400).json({ success: false, message: "Nama lengkap wajib diisi." });
+    }
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: "Alamat email yang valid wajib diisi." });
+    }
+    if (!contactPhone) {
+      return res.status(400).json({ success: false, message: "Nomor WhatsApp / telepon wajib diisi." });
+    }
+    if (memberType === "STUDENT" && !nim) {
+      return res.status(400).json({ success: false, message: "NIM wajib diisi untuk pendaftar tipe Mahasiswa." });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ success: false, message: "Password wajib diisi minimal 6 karakter." });
+    }
+
+    const [existingPhone]: any = await db.query("SELECT id FROM users WHERE phone = ? LIMIT 1", [contactPhone]);
+    if (existingPhone.length > 0) {
+      return res.status(400).json({ success: false, message: "Nomor telepon sudah terdaftar." });
+    }
+    if (nim) {
+      const [existingNim]: any = await db.query("SELECT id FROM users WHERE nim = ? LIMIT 1", [nim]);
+      if (existingNim.length > 0) {
+        return res.status(400).json({ success: false, message: "NIM sudah terdaftar." });
+      }
+    }
+    const [existingEmail]: any = await db.query("SELECT id FROM users WHERE email = ? LIMIT 1", [normalizedEmail]);
+    if (existingEmail.length > 0) {
+      return res.status(400).json({ success: false, message: "Email sudah terdaftar sebagai pelanggan." });
+    }
+    const [existingStaff]: any = await db.query("SELECT id FROM staff WHERE email = ? LIMIT 1", [normalizedEmail]);
+    if (existingStaff.length > 0) {
+      return res.status(400).json({ success: false, message: "Email sudah terdaftar sebagai staf." });
+    }
+
+    // Password wajib sudah di-hash sebelum masuk ke payload_json
+    const passwordHash = await hashPassword(password);
+    const created = await createEmailOtp({
+      email: normalizedEmail,
+      purpose: "REGISTER",
+      payloadJson: {
+        nama,
+        email: normalizedEmail,
+        phone: contactPhone,
+        nim,
+        member_type: memberType,
+        password_hash: passwordHash,
+      },
+    });
+
+    await sendOtpEmail({
+      to: normalizedEmail,
+      otp: created.otp,
+      purpose: "REGISTER",
+      recipientName: nama,
+    });
+
+    return res.json({
+      success: true,
+      message: `Kode OTP 6-digit telah dikirim ke ${maskEmail(normalizedEmail)}.`,
+      email: normalizedEmail,
+      maskedEmail: maskEmail(normalizedEmail),
+      expiresInSeconds: created.expiresInSeconds,
+      resendAfterSeconds: created.resendAfterSeconds,
+    });
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      retryAfterSeconds: err?.retryAfterSeconds,
+      message: err?.statusCode ? err.message : "Gagal mengirim OTP pendaftaran",
+      ...(err?.statusCode ? {} : { error: err.message }),
+    });
+  }
+});
+
+// POST /api/auth/register-otp/verify — Verifikasi OTP 6-digit, aktifkan member & beri bonus pendaftaran
+router.post("/register-otp/verify", async (req: Request, res: Response) => {
+  const normalizedEmail = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || req.body.code || "").trim();
+
+  if (!normalizedEmail || !otp) {
+    return res.status(400).json({ success: false, message: "Email dan kode OTP wajib diisi." });
+  }
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+
+    const verified = await verifyEmailOtp({
+      email: normalizedEmail,
+      purpose: "REGISTER",
+      otp,
+      executor: connection,
+    });
+
+    const draft = verified.payload;
+    if (!draft?.nama || !draft?.password_hash) {
+      await connection.rollback();
+      return res.status(400).json({ success: false, message: "Data draft pendaftaran tidak valid. Silakan daftar ulang." });
+    }
+
+    const [existingEmail]: any = await connection.query("SELECT id FROM users WHERE email = ? LIMIT 1", [normalizedEmail]);
+    if (existingEmail.length > 0) {
+      await connection.rollback();
+      return res.status(400).json({ success: false, message: "Email sudah terdaftar." });
+    }
+    if (draft.phone) {
+      const [existingPhone]: any = await connection.query("SELECT id FROM users WHERE phone = ? LIMIT 1", [draft.phone]);
+      if (existingPhone.length > 0) {
+        await connection.rollback();
+        return res.status(400).json({ success: false, message: "Nomor telepon sudah terdaftar." });
+      }
+    }
+    if (draft.nim) {
+      const [existingNim]: any = await connection.query("SELECT id FROM users WHERE nim = ? LIMIT 1", [draft.nim]);
+      if (existingNim.length > 0) {
+        await connection.rollback();
+        return res.status(400).json({ success: false, message: "NIM sudah terdaftar." });
+      }
+    }
+
+    const newId = `u-${Date.now()}`;
+    const initialCoin = 100;
+    const avatar = `https://picsum.photos/seed/${newId}/100/100`;
+    const resolvedNim = draft.nim || draft.phone || newId;
+
+    await connection.query(
+      `INSERT INTO users (id, nama, nim, coin_balance, avatar_url, phone, role, email, email_verified_at, password_hash, password_plain)
+       VALUES (?, ?, ?, ?, ?, ?, 'Pelanggan', ?, NOW(), ?, NULL)`,
+      [newId, draft.nama, resolvedNim, initialCoin, avatar, draft.phone || null, normalizedEmail, draft.password_hash]
+    );
+
+    const txId = `ct-${Date.now()}`;
+    await connection.query(
+      "INSERT INTO coin_transactions (id, user_id, user_name, type, amount, description) VALUES (?, ?, ?, 'earn', ?, 'Bonus Pendaftaran')",
+      [txId, newId, draft.nama, initialCoin]
+    ).catch(() => {});
+
+    const member = await ensureMemberForUser(connection, newId, {
+      nama: draft.nama,
+      email: normalizedEmail,
+      phone: draft.phone || null,
+      nim: draft.nim || null,
+    });
+
+    if (draft.member_type && ["STUDENT", "LECTURER", "GENERAL"].includes(draft.member_type)) {
+      await connection.query("UPDATE members SET member_type = ? WHERE id = ?", [draft.member_type, member.id]);
+    }
+
+    await connection.query(
+      `UPDATE member_identifiers
+       SET is_verified = 1, verified_at = NOW()
+       WHERE member_id = ? AND identifier_type = 'EMAIL'`,
+      [member.id]
+    );
+
+    await connection.commit();
+
+    const profile = await getMemberProfile(newId);
+    const registeredCustomer = {
+      id: newId,
+      nama: draft.nama,
+      nim: resolvedNim,
+      coin_balance: initialCoin,
+      avatar_url: avatar,
+      phone: draft.phone || "",
+      role: "Pelanggan",
+      email: normalizedEmail,
+      email_verified_at: new Date().toISOString(),
+      emailVerified: true,
+      memberId: member.id,
+      memberCode: member.member_code,
+      currentPoints: profile?.loyalty.currentPoints ?? initialCoin,
+      tier: profile?.tier?.name || "Classmate",
+    };
+
+    await addAuditLog(draft.nama, "Registrasi Member OTP", `${normalizedEmail} (${member.member_code})`);
+
+    return res.status(201).json({
+      success: true,
+      message: "Email terverifikasi! Akun PointLab aktif dan 100 poin bonus pendaftaran telah masuk.",
+      ...authenticatedUser(registeredCustomer),
+    });
+  } catch (err: any) {
+    await connection.rollback();
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      message: err?.statusCode ? err.message : "Gagal memverifikasi OTP pendaftaran",
+      ...(err?.statusCode ? {} : { error: err.message }),
+    });
+  } finally {
+    connection.release();
+  }
+});
+
+// POST /api/auth/verify-email/request — Kirim OTP verifikasi email untuk member Quick Register
+router.post("/verify-email/request", async (req: Request, res: Response) => {
+  try {
+    let targetEmail = normalizeEmail(req.body.email);
+    let userRow: any = null;
+
+    if (!targetEmail && req.headers.authorization) {
+      try {
+        const { authenticateAuthorization } = await import("../lib/authToken.js");
+        const identity = authenticateAuthorization(req.headers.authorization, { secret: getAuthTokenSecret() });
+        if (identity?.id) {
+          const [rows]: any = await db.query("SELECT id, nama, email, email_verified_at FROM users WHERE id = ? LIMIT 1", [identity.id]);
+          if (rows.length > 0) {
+            userRow = rows[0];
+            targetEmail = normalizeEmail(userRow.email);
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!targetEmail) {
+      return res.status(400).json({ success: false, message: "Email wajib diisi untuk verifikasi." });
+    }
+
+    if (!userRow) {
+      const [rows]: any = await db.query("SELECT id, nama, email, email_verified_at FROM users WHERE email = ? LIMIT 1", [targetEmail]);
+      if (!rows.length) {
+        return res.status(404).json({ success: false, message: "Akun dengan email tersebut tidak ditemukan." });
+      }
+      userRow = rows[0];
+    }
+
+    if (userRow.email_verified_at) {
+      return res.json({ success: true, alreadyVerified: true, message: "Email Anda sudah terverifikasi." });
+    }
+
+    const created = await createEmailOtp({
+      email: targetEmail,
+      purpose: "VERIFY_EMAIL",
+      payloadJson: { user_id: userRow.id },
+    });
+
+    await sendOtpEmail({
+      to: targetEmail,
+      otp: created.otp,
+      purpose: "VERIFY_EMAIL",
+      recipientName: userRow.nama,
+    });
+
+    return res.json({
+      success: true,
+      message: `Kode OTP aktivasi email telah dikirim ke ${maskEmail(targetEmail)}.`,
+      email: targetEmail,
+      maskedEmail: maskEmail(targetEmail),
+      expiresInSeconds: created.expiresInSeconds,
+      resendAfterSeconds: created.resendAfterSeconds,
+    });
+  } catch (err: any) {
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      retryAfterSeconds: err?.retryAfterSeconds,
+      message: err?.statusCode ? err.message : "Gagal mengirim OTP verifikasi email",
+    });
+  }
+});
+
+// POST /api/auth/verify-email/confirm — Konfirmasi OTP aktivasi email
+router.post("/verify-email/confirm", async (req: Request, res: Response) => {
+  try {
+    const targetEmail = normalizeEmail(req.body.email);
+    const otp = String(req.body.otp || req.body.code || "").trim();
+    if (!targetEmail || !otp) {
+      return res.status(400).json({ success: false, message: "Email dan kode OTP wajib diisi." });
+    }
+
+    const verified = await verifyEmailOtp({
+      email: targetEmail,
+      purpose: "VERIFY_EMAIL",
+      otp,
+    });
+
+    const userId = verified.payload?.user_id;
+    if (userId) {
+      await db.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?", [userId]);
+      await db.query(
+        `UPDATE member_identifiers mi
+         JOIN members m ON m.id = mi.member_id
+         SET mi.is_verified = 1, mi.verified_at = NOW()
+         WHERE m.user_id = ? AND mi.identifier_type = 'EMAIL'`,
+        [userId]
+      );
+    } else {
+      await db.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE email = ?", [targetEmail]);
     }
 
     return res.json({
       success: true,
-      message: "Instruksi reset password telah dikirim ke email terdaftar Anda."
+      message: "Email berhasil diverifikasi! Fitur penukaran voucher kini aktif penuh.",
+      emailVerified: true,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: "Gagal memproses permintaan reset password", error: err.message });
+    const status = err?.statusCode || 500;
+    return res.status(status).json({
+      success: false,
+      code: err?.code,
+      message: err?.statusCode ? err.message : "Gagal memverifikasi email",
+    });
   }
 });
 

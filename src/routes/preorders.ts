@@ -20,6 +20,7 @@ import {
 } from '../middleware/authSession.js';
 import { detectMediaFile } from '../lib/mediaFile.js';
 import { buildOrderItemInsert, orderItemColumnNames } from '../lib/orderItems.js';
+import { awardOrderPoints } from '../lib/loyaltyHelper.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
@@ -276,14 +277,20 @@ router.post('/:campaignId/orders', requireAuthenticated, async (req: Request, re
       total += Number(item.price) * quantity;
     }
 
+    const auth = (req as any).auth;
+    const resolvedUserId = auth?.role === 'Pelanggan'
+      ? String(auth.id)
+      : (req.body.user_id ? String(req.body.user_id) : null);
+    const createdByStaffId = auth?.role && auth.role !== 'Pelanggan' ? String(auth.id) : null;
+
     const orderId = randomUUID();
     const invoice = `PO-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`;
     await connection.query(
       `INSERT INTO orders
-       (id, user_id, customer_name, customer_phone, invoice_number, total_price, status, payment_status, payment_method,
+       (id, user_id, customer_name, customer_phone, invoice_number, total_price, subtotal_price, discount_amount, created_by_staff_id, status, payment_status, payment_method,
         amount_paid, external_id, source, outlet, order_type, preorder_campaign_id, payment_timing, fulfillment_at, preorder_status)
-       VALUES (?, NULL, ?, ?, ?, ?, 'menunggu', 'belum_bayar', ?, 0, ?, 'preorder', ?, 'preorder', ?, ?, ?, 'reserved')`,
-      [orderId, customer_name.trim(), customer_phone?.trim() || null, invoice, total, payment_method || null, invoice, campaign.outlet, campaign.id, payment_timing, campaign.service_at]
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'menunggu', 'belum_bayar', ?, 0, ?, 'preorder', ?, 'preorder', ?, ?, ?, 'reserved')`,
+      [orderId, resolvedUserId, customer_name.trim(), customer_phone?.trim() || null, invoice, total, total, createdByStaffId, payment_method || null, invoice, campaign.outlet, campaign.id, payment_timing, campaign.service_at]
     );
     const [orderItemColumns]: any = await connection.query('SHOW COLUMNS FROM order_items');
     const orderItemColumnSet = orderItemColumnNames(orderItemColumns);
@@ -328,17 +335,28 @@ router.post('/orders/:orderId/pay', requirePreorderStaff, async (req: Request, r
       return res.status(409).json({ message: 'Pesanan PO yang sudah terminal tidak dapat dibayar' });
     }
     const changed = String(order.payment_status).toLowerCase() !== 'lunas';
+    let pointsEarned = 0;
     if (changed) {
       await connection.query(
         "UPDATE orders SET payment_status = 'lunas', amount_paid = total_price, payment_method = COALESCE(?, payment_method) WHERE id = ?",
         [req.body.payment_method || null, order.id]
       );
+      if (order.user_id) {
+        const awardResult = await awardOrderPoints(connection, {
+          orderId: order.id,
+          userId: order.user_id,
+          userName: order.customer_name || 'Pelanggan',
+          invoiceNumber: order.invoice_number,
+          totalPrice: Number(order.total_price || 0),
+        });
+        pointsEarned = awardResult.earnedPoints;
+      }
     }
     const [updated]: any = await connection.query('SELECT * FROM orders WHERE id = ?', [order.id]);
     await connection.commit();
     if (changed) await addAuditLog(getVerifiedActor(req), 'Pelunasan PO', order.invoice_number);
     req.app.get('io')?.emit('order_updated', updated[0]);
-    res.json(updated[0]);
+    res.json({ ...updated[0], points_earned: pointsEarned });
   } catch (error: any) {
     await connection.rollback();
     res.status(500).json({ message: 'Gagal menandai pembayaran PO', error: error.message });

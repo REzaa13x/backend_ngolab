@@ -89,9 +89,12 @@ export async function atomicRedeemReward({
   try {
     await conn.beginTransaction();
 
-    // 1. Validasi Status Member
+    // 1. Validasi Status Member & Verifikasi Email (Quick Register: earn immediately, verify before redeem)
     const [members]: any = await conn.query(
-      "SELECT id, user_id, status FROM members WHERE id = ? FOR UPDATE",
+      `SELECT m.id, m.user_id, m.status, u.email_verified_at
+       FROM members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.id = ? FOR UPDATE`,
       [memberId]
     );
     if (members.length === 0) {
@@ -103,6 +106,12 @@ export async function atomicRedeemReward({
     if (members[0].status !== "ACTIVE") {
       const err: any = new Error("Status keanggotaan tidak aktif");
       err.code = "MEMBER_INACTIVE";
+      err.statusCode = 403;
+      throw err;
+    }
+    if (members[0].email_verified_at === null) {
+      const err: any = new Error("Silakan verifikasi alamat email Anda melalui OTP sebelum menukarkan poin atau voucher.");
+      err.code = "EMAIL_NOT_VERIFIED";
       err.statusCode = 403;
       throw err;
     }

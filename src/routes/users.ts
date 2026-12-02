@@ -94,7 +94,7 @@ router.get("/profile", requireAuthenticated, async (req: Request, res: Response)
   try {
     const auth = (req as any).auth;
     const [rows]: any = await db.query(
-      "SELECT id, nama, nim, phone, avatar_url, coin_balance, rfid_tag_id, email, role FROM users WHERE id = ?",
+      "SELECT id, nama, nim, phone, avatar_url, coin_balance, rfid_tag_id, email, email_verified_at, role FROM users WHERE id = ?",
       [auth.id]
     );
     if (rows.length === 0) {
@@ -122,6 +122,8 @@ router.get("/profile", requireAuthenticated, async (req: Request, res: Response)
       nama: user.nama,
       nim: user.nim || "",
       email: user.email || "",
+      email_verified_at: user.email_verified_at || null,
+      emailVerified: Boolean(user.email_verified_at),
       phone: user.phone || "",
       telp: user.phone || "",
       role: user.role || "Pelanggan",
