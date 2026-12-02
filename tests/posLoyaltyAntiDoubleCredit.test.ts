@@ -61,3 +61,20 @@ test('awardOrderPoints menghitung poin dari net payable total dan menyinkronkan 
   assert.ok(userSync, 'users.coin_balance harus disinkronkan oleh creditPoints');
   assert.equal(userSync.params?.[0], 130);
 });
+
+test('GET /api/loyalty/members memakai LEFT JOIN dari users dan mendukung pencarian id, nim, email, phone, member_code, rfid_tag_id', async () => {
+  const membershipSource = await read('../src/routes/membership.ts');
+  assert.match(membershipSource, /FROM users u\s+LEFT JOIN members m ON m\.user_id = u\.id/);
+  assert.match(membershipSource, /u\.id LIKE \?/);
+  assert.match(membershipSource, /u\.nim LIKE \?/);
+  assert.match(membershipSource, /u\.email LIKE \?/);
+  assert.match(membershipSource, /u\.phone LIKE \?/);
+  assert.match(membershipSource, /u\.rfid_tag_id = \?/);
+});
+
+test('db.ts menyamakan kolasi member_tiers dan loyalty_periods ke utf8mb4_general_ci serta memisahkan migrasi email_otps', async () => {
+  const dbSource = await read('../src/db/db.ts');
+  assert.match(dbSource, /ALTER TABLE `loyalty_periods` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci/);
+  assert.match(dbSource, /ALTER TABLE `member_tiers` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci/);
+  assert.match(dbSource, /Email OTP Table migration warning/);
+});

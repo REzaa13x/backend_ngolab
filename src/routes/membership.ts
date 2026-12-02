@@ -543,6 +543,7 @@ loyaltyStaffRouter.post("/vouchers/fulfill", requireStaff, async (req: Request, 
 // ==============================================================================
 
 // GET /api/loyalty/members — Pencarian dan daftar member (termasuk Support untuk POS lookup read-only)
+// Menggunakan LEFT JOIN dari users agar seluruh akun pelanggan (termasuk akun lama sebelum tabel members terisi) tetap dapat dicari.
 loyaltyStaffRouter.get("/members", requirePosLookupStaff, async (req: Request, res: Response) => {
   try {
     const search = req.query.search ? String(req.query.search).trim() : "";
@@ -551,11 +552,12 @@ loyaltyStaffRouter.get("/members", requirePosLookupStaff, async (req: Request, r
 
     let countSql = `
       SELECT COUNT(*) AS total
-      FROM members m
-      JOIN users u ON u.id = m.user_id
+      FROM users u
+      LEFT JOIN members m ON m.user_id = u.id
     `;
     let dataSql = `
-      SELECT m.id AS member_id, m.member_code, m.member_type, m.status, m.joined_at,
+      SELECT m.id AS member_id, m.member_code, COALESCE(m.member_type, IF(u.nim IS NOT NULL AND u.nim != '', 'STUDENT', 'GENERAL')) AS member_type,
+             COALESCE(m.status, 'ACTIVE') AS status, COALESCE(m.joined_at, u.created_at) AS joined_at,
              u.id AS user_id, u.nama, u.email, u.email_verified_at, u.phone, u.nim, u.rfid_tag_id, u.avatar_url,
              COALESCE(la.current_points, u.coin_balance, 0) AS current_points,
              COALESCE(mt.name, 'Classmate') AS tier_name,
@@ -568,31 +570,31 @@ loyaltyStaffRouter.get("/members", requirePosLookupStaff, async (req: Request, r
                  WHERE uv.user_id = u.id AND uv.status = 'unused' AND cp.is_active = 1 AND cp.valid_until > NOW()
                ), 0)
                +
-               COALESCE((
+               CASE WHEN m.id IS NULL THEN 0 ELSE COALESCE((
                  SELECT COUNT(*)
                  FROM redemptions r
                  WHERE r.member_id = m.id AND r.status = 'REDEEMED' AND (r.expires_at IS NULL OR r.expires_at > NOW())
-               ), 0)
+               ), 0) END
              ) AS active_vouchers_count
-      FROM members m
-      JOIN users u ON u.id = m.user_id
+      FROM users u
+      LEFT JOIN members m ON m.user_id = u.id
       LEFT JOIN loyalty_accounts la ON la.member_id = m.id
       LEFT JOIN member_tiers mt ON mt.id = m.current_tier_id
     `;
     const params: any[] = [];
 
     if (search) {
-      const condition = ` WHERE u.nama LIKE ? OR m.member_code LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.nim LIKE ? OR u.rfid_tag_id = ?`;
+      const condition = ` WHERE u.nama LIKE ? OR COALESCE(m.member_code, '') LIKE ? OR u.phone LIKE ? OR u.email LIKE ? OR u.nim LIKE ? OR u.id LIKE ? OR u.rfid_tag_id = ?`;
       countSql += condition;
       dataSql += condition;
       const term = `%${search}%`;
-      params.push(term, term, term, term, term, search);
+      params.push(term, term, term, term, term, term, search);
     }
 
     const [countRows]: any = await db.query(countSql, params);
     const total = countRows[0]?.total || 0;
 
-    dataSql += ` ORDER BY m.joined_at DESC LIMIT ? OFFSET ?`;
+    dataSql += ` ORDER BY COALESCE(m.joined_at, u.created_at) DESC LIMIT ? OFFSET ?`;
     const [rows]: any = await db.query(dataSql, [...params, limit, offset]);
 
     res.json({
@@ -603,6 +605,7 @@ loyaltyStaffRouter.get("/members", requirePosLookupStaff, async (req: Request, r
         offset,
         members: rows.map((row: any) => ({
           ...row,
+          member_code: row.member_code || row.user_id,
           current_points: Number(row.current_points || 0),
           multiplier: Number(row.multiplier || 1),
           active_vouchers_count: Number(row.active_vouchers_count || 0),

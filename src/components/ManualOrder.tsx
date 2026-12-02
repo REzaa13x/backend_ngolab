@@ -102,6 +102,7 @@ export default function ManualOrder() {
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState<MemberSummary[]>([]);
   const [memberSearching, setMemberSearching] = useState(false);
+  const [memberSearchError, setMemberSearchError] = useState('');
   const [memberActiveVouchers, setMemberActiveVouchers] = useState<ActiveMemberVoucher[]>([]);
   const [pendingListVoucher, setPendingListVoucher] = useState<ActiveMemberVoucher | null>(null);
   const [voucherLast4Input, setVoucherLast4Input] = useState('');
@@ -297,25 +298,34 @@ export default function ManualOrder() {
   useEffect(() => {
     if (customerMode !== 'member') return;
     const q = memberQuery.trim();
-    if (q.length < 2 || isVoucherPrefix(q)) {
+    if (q.length < 1 || isVoucherPrefix(q)) {
       setMemberResults([]);
+      setMemberSearchError('');
       return;
     }
     let active = true;
     const timer = window.setTimeout(async () => {
       setMemberSearching(true);
+      setMemberSearchError('');
       try {
-        const res = await authFetch(`/api/loyalty/members?search=${encodeURIComponent(q)}&limit=6`);
+        const res = await authFetch(`/api/loyalty/members?search=${encodeURIComponent(q)}&limit=8`);
         const json = await res.json();
-        if (active && res.ok) {
+        if (!active) return;
+        if (res.ok) {
           setMemberResults(json?.data?.members || []);
+        } else {
+          setMemberResults([]);
+          setMemberSearchError(json?.message || 'Gagal mencari data member.');
         }
       } catch {
-        if (active) setMemberResults([]);
+        if (active) {
+          setMemberResults([]);
+          setMemberSearchError('Gagal terhubung ke server saat mencari member.');
+        }
       } finally {
         if (active) setMemberSearching(false);
       }
-    }, 220);
+    }, 200);
 
     return () => {
       active = false;
@@ -430,9 +440,11 @@ export default function ManualOrder() {
           members.find(
             (m) =>
               String(m.member_code || '').toUpperCase() === upper ||
+              String(m.user_id || '').toUpperCase() === upper ||
               String(m.rfid_tag_id || '').toUpperCase() === upper ||
               String(m.phone || '') === code ||
-              String(m.nim || '').toUpperCase() === upper
+              String(m.nim || '').toUpperCase() === upper ||
+              String(m.email || '').toUpperCase() === upper
           ) || (members.length === 1 ? members[0] : null);
 
         if (exact) {
@@ -929,6 +941,22 @@ export default function ManualOrder() {
                         <RefreshCw size={12} className="animate-spin" /> Mencari member...
                       </p>
                     )}
+
+                    {memberSearchError && (
+                      <p className="text-[11px] text-rose-600 font-medium flex items-center gap-1">
+                        <AlertCircle size={12} className="shrink-0" /> {memberSearchError}
+                      </p>
+                    )}
+
+                    {memberQuery.trim().length >= 1 &&
+                      !isVoucherPrefix(memberQuery) &&
+                      !memberSearching &&
+                      !memberSearchError &&
+                      memberResults.length === 0 && (
+                        <p className="text-[11px] text-slate-500">
+                          Member dengan kata kunci &ldquo;{memberQuery.trim()}&rdquo; tidak ditemukan.
+                        </p>
+                      )}
 
                     {memberResults.length > 0 && (
                       <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 bg-white shadow-sm">

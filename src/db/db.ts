@@ -628,6 +628,10 @@ export async function testDbConnection() {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
       `);
 
+      // Samakan kolasi dengan users.id / staff.id (utf8mb4_general_ci) bila tabel sudah ada dari dump lama dengan kolasi berbeda
+      await connection.query("ALTER TABLE `loyalty_periods` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").catch(() => {});
+      await connection.query("ALTER TABLE `member_tiers` CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci").catch(() => {});
+
       await connection.query(`
         CREATE TABLE IF NOT EXISTS \`members\` (
           \`id\` VARCHAR(50) NOT NULL,
@@ -896,7 +900,13 @@ export async function testDbConnection() {
       // Pastikan avatar_url mendukung data URL maupun path file
       await connection.query("ALTER TABLE `users` MODIFY COLUMN `avatar_url` MEDIUMTEXT NULL").catch(() => {});
 
-      // Tabel OTP email (REGISTER, VERIFY_EMAIL, RESET_PASSWORD)
+      console.log("✅ Membership and Loyalty Upgrade tables verified/created");
+    } catch (err: any) {
+      console.warn("⚠️ Membership & Loyalty Upgrade migration warning:", err.message);
+    }
+
+    // Tabel OTP email (REGISTER, VERIFY_EMAIL, RESET_PASSWORD) di blok terpisah agar tidak terpengaruh warning migrasi lain
+    try {
       await connection.query(`
         CREATE TABLE IF NOT EXISTS \`email_otps\` (
           \`id\` VARCHAR(50) NOT NULL,
@@ -914,10 +924,9 @@ export async function testDbConnection() {
           KEY \`idx_email_otps_expires\` (\`expires_at\`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
       `);
-
-      console.log("✅ Membership and Loyalty Upgrade tables verified/created");
-    } catch (err: any) {
-      console.warn("⚠️ Membership & Loyalty Upgrade migration warning:", err.message);
+      console.log("✅ Table 'email_otps' verified/created");
+    } catch (otpErr: any) {
+      console.warn("⚠️ Email OTP Table migration warning:", otpErr.message);
     }
 
   } catch (error: any) {
