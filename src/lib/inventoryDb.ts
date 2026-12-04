@@ -1,3 +1,4 @@
+import { isUnlimitedRetail, RETAIL_UNLIMITED_SQL } from './menuAvailability.js';
 import { aggregateRecipeNeeds, getStockLevel } from './inventory.js';
 
 export class InsufficientInventoryError extends Error {
@@ -24,7 +25,7 @@ export async function syncMenuAvailability(connection: any, outlet: string) {
       `UPDATE menus
        SET stock = ?, inventory_available = ?,
            in_stock = IF(is_active = 1 AND availability_override = 'auto' AND ? = 1, 1, 0)
-       WHERE name = ? AND outlet = ?`,
+       WHERE name = ? AND outlet = ? AND NOT ${RETAIL_UNLIMITED_SQL}`,
       [portions, portions > 0 ? 1 : 0, portions > 0 ? 1 : 0, row.menu_name, outlet]
     );
   }
@@ -43,6 +44,11 @@ export async function consumeInventoryForOrder(
   );
   if (existing.length) return [];
 
+  if (outlet === 'coworking') {
+    const [menus]: any = await connection.query('SELECT name, outlet, category FROM menus WHERE outlet = ?', [outlet]);
+    const retailNames = new Set(menus.filter(isUnlimitedRetail).map((menu: any) => String(menu.name).trim()));
+    items = items.filter(item => !retailNames.has(String(item.name).trim()));
+  }
   const names = [...new Set(items.map(item => String(item.name).trim()).filter(Boolean))];
   if (!names.length) return [];
   const placeholders = names.map(() => '?').join(',');

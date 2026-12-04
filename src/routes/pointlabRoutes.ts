@@ -1,3 +1,4 @@
+import { serializeMenu } from '../lib/menuAvailability.js';
 import { Router, Request, Response } from "express";
 import crypto from "crypto";
 import { db, addAuditLog } from "../db/db.js";
@@ -492,16 +493,17 @@ export const menusRouter = Router();
 menusRouter.get("/", async (_req: Request, res: Response) => {
   try {
     const [menus]: any = await db.query(
-      "SELECT id, name, category, price, stock, image_url, in_stock FROM menus WHERE is_active = 1 ORDER BY category ASC, name ASC"
+      "SELECT * FROM menus WHERE is_active = 1 ORDER BY category ASC, name ASC"
     );
     res.json(menus.map((m: any) => ({
       id: String(m.id),
       name: m.name,
       category: m.category || "General",
       price: Number(m.price),
-      stock: Number(m.stock || 0),
+      stock: serializeMenu(m).stock,
+      stockMode: serializeMenu(m).stockMode,
       image_url: m.image_url || "",
-      in_stock: Boolean(m.in_stock),
+      in_stock: serializeMenu(m).inStock,
     })));
   } catch (err: any) {
     res.status(500).json({ success: false, message: "Gagal mengambil menu", error: err.message });

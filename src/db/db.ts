@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { RETAIL_UNLIMITED_SQL } from '../lib/menuAvailability.js';
 import mysql from "mysql2/promise";
 import { loyaltySchemaChanges } from "../lib/loyaltyHelper.js";
 import { orderItemSchemaChanges } from "../lib/orderItems.js";
@@ -250,7 +251,7 @@ export async function testDbConnection() {
       if (!menuFields.has('availability_updated_at')) await connection.query("ALTER TABLE menus ADD COLUMN availability_updated_at DATETIME DEFAULT NULL AFTER availability_updated_by");
       if (!menuFields.has('inventory_available')) await connection.query('UPDATE menus SET inventory_available = in_stock');
       await connection.query("UPDATE menus SET availability_override = 'auto' WHERE availability_override NOT IN ('auto', 'force_off') OR availability_override IS NULL");
-      await connection.query("UPDATE menus SET in_stock = IF(is_active = 1 AND availability_override = 'auto' AND inventory_available = 1, 1, 0)");
+      await connection.query(`UPDATE menus SET in_stock = IF(is_active = 1 AND availability_override = 'auto' AND (inventory_available = 1 OR ${RETAIL_UNLIMITED_SQL}), 1, 0)`);
       await connection.query("UPDATE menus SET category = 'Menu Coworking' WHERE outlet = 'coworking' AND category = 'Makanan Ringan'");
       console.log("✅ Menu availability schema verified/created");
     } catch (menuAvailabilityError: any) {

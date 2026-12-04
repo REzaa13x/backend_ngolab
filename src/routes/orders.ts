@@ -1,4 +1,5 @@
 import { normalizeOrderCreatedAt } from "../lib/orderTimestamp.js";
+import { RETAIL_UNLIMITED_SQL } from '../lib/menuAvailability.js';
 import { Router, Request, Response } from "express";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
@@ -305,11 +306,11 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
 
       if (item.menu_id) {
         await connection.query(
-          "UPDATE menus SET stock = GREATEST(stock - ?, 0) WHERE id = ?",
+          `UPDATE menus SET stock = GREATEST(stock - ?, 0) WHERE id = ? AND NOT ${RETAIL_UNLIMITED_SQL}`,
           [item.quantity, item.menu_id]
         );
         await connection.query(
-          "UPDATE menus SET in_stock = 0 WHERE id = ? AND stock <= 0",
+          `UPDATE menus SET in_stock = 0 WHERE id = ? AND stock <= 0 AND NOT ${RETAIL_UNLIMITED_SQL}`,
           [item.menu_id]
         );
       }
@@ -437,11 +438,11 @@ router.post("/external", requireApiKeyScope('orders:write'), async (req: Request
 
       if (item.menuId) {
         await connection.query(
-          "UPDATE menus SET stock = GREATEST(stock - ?, 0) WHERE id = ? AND outlet = ?",
+          `UPDATE menus SET stock = GREATEST(stock - ?, 0) WHERE id = ? AND outlet = ? AND NOT ${RETAIL_UNLIMITED_SQL}`,
           [item.quantity, item.menuId, finalOutlet]
         );
         await connection.query(
-          "UPDATE menus SET in_stock = 0 WHERE id = ? AND outlet = ? AND stock <= 0",
+          `UPDATE menus SET in_stock = 0 WHERE id = ? AND outlet = ? AND stock <= 0 AND NOT ${RETAIL_UNLIMITED_SQL}`,
           [item.menuId, finalOutlet]
         );
       }

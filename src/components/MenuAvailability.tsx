@@ -5,7 +5,7 @@ import socket from '../lib/socket';
 
 type Outlet = 'ngolab' | 'coworking';
 type MenuItem = {
-  id: string; name: string; category: string; price: number; stock: number; outlet: Outlet; image: string;
+  id: string; name: string; category: string; price: number; stock: number | null; stockMode?: 'unlimited' | 'finite'; outlet: Outlet; image: string;
   inStock: boolean; isActive: boolean; inventoryAvailable: boolean; availabilityOverride: 'auto' | 'force_off';
   availabilityReason: string; availabilityUpdatedBy: string; availabilityUpdatedAt: string | null;
   unavailableReason: 'available' | 'manual' | 'inventory' | 'archived';
@@ -94,14 +94,14 @@ export default function MenuAvailability({ onNavigate }: { onNavigate?: (tab: st
     <div className="relative"><Search className="absolute left-4 top-3.5 text-slate-400" size={18}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder={`Cari menu ${outlet === 'ngolab' ? 'Ngolab' : 'Coworking'}...`} className="w-full pl-11 pr-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 dark:text-white"/></div>
 
     {loading ? <p className="py-12 text-center text-slate-500">Memuat menu...</p> : <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">{filtered.map(item => {
-      const status = item.inStock ? { label:'Tersedia', color:'bg-emerald-100 text-emerald-700', detail:`${item.stock} porsi/unit tersedia` }
-        : item.unavailableReason === 'manual' ? { label:'Nonaktif Manual', color:'bg-amber-100 text-amber-700', detail:item.availabilityReason || 'Dinonaktifkan petugas' }
+      const status = item.inStock ? { label:'Tersedia', color:'bg-emerald-100 text-emerald-700', detail:item.stockMode === 'unlimited' ? 'Stok unlimited · ketersediaan manual' : `${item.stock} porsi/unit tersedia` }
+        : item.unavailableReason === 'manual' ? { label:item.stockMode === 'unlimited' ? 'Habis' : 'Nonaktif Manual', color:'bg-amber-100 text-amber-700', detail:item.availabilityReason || 'Dinonaktifkan petugas' }
         : { label:'Stok Tidak Cukup', color:'bg-rose-100 text-rose-700', detail:'Restock bahan/barang melalui Inventori' };
       return <div key={item.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="h-36 bg-slate-100 dark:bg-slate-800"><img src={item.image} alt={item.name} className={`w-full h-full object-cover ${!item.inStock ? 'grayscale opacity-60' : ''}`} onError={event => { (event.currentTarget as HTMLImageElement).style.display='none'; }}/></div>
         <div className="p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-slate-500">{item.category}</p><h3 className="font-bold dark:text-white mt-1">{item.name}</h3></div><span className={`px-2 py-1 rounded-full text-[10px] font-black whitespace-nowrap ${status.color}`}>{status.label}</span></div><p className="text-xs text-slate-500 mt-3 min-h-8">{status.detail}</p>
         {item.unavailableReason === 'manual' && item.availabilityUpdatedBy && <p className="text-[10px] text-slate-400">Oleh {item.availabilityUpdatedBy}{item.availabilityUpdatedAt ? ` · ${new Date(item.availabilityUpdatedAt).toLocaleString('id-ID')}` : ''}</p>}
-        <div className="mt-4">{item.availabilityOverride === 'force_off' ? <button onClick={() => setAvailability(item,'auto')} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm flex justify-center gap-2"><Power size={16}/> Kembali Otomatis</button> : !item.inventoryAvailable ? <button onClick={() => onNavigate?.('stock')} className="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">Buka Inventori</button> : <button onClick={() => { setPending(item); setReason(reasons[0]); }} className="w-full py-2.5 rounded-xl bg-amber-50 text-amber-700 font-bold text-sm flex justify-center gap-2"><XCircle size={16}/> Nonaktifkan Sementara</button>}</div></div>
+        <div className="mt-4">{item.availabilityOverride === 'force_off' ? <button onClick={() => setAvailability(item,'auto')} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm flex justify-center gap-2"><Power size={16}/> {item.stockMode === 'unlimited' ? 'Tandai Tersedia' : 'Kembali Otomatis'}</button> : !item.inventoryAvailable ? <button onClick={() => onNavigate?.('stock')} className="w-full py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-sm">Buka Inventori</button> : <button onClick={() => { if (item.stockMode === 'unlimited') { setAvailability(item, 'force_off', 'Retail habis'); } else { setPending(item); setReason(reasons[0]); } }} className="w-full py-2.5 rounded-xl bg-amber-50 text-amber-700 font-bold text-sm flex justify-center gap-2"><XCircle size={16}/> {item.stockMode === 'unlimited' ? 'Tandai Habis' : 'Nonaktifkan Sementara'}</button>}</div></div>
       </div>;
     })}</div>}
 

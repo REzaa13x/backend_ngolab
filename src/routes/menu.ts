@@ -6,6 +6,8 @@ import { requireApiKeyScope } from "../middleware/authApiKey.js";
 import { getVerifiedActor, requireRoles } from "../middleware/authSession.js";
 import { desiredSmartTagDisplayed, parseMenuDeleteTarget, parseMenuMutationTarget, serializeSmartTagMenu, smartTagMenuPathId } from "../lib/smartTagMenu.js";
 
+import { isUnlimitedRetail, RETAIL_UNLIMITED_SQL, serializeMenu } from '../lib/menuAvailability.js';
+
 // Helper function to save base64 image string as a physical file on the server
 function saveBase64Image(base64Str: string): string {
   if (!base64Str || !base64Str.startsWith("data:image/")) {
@@ -75,33 +77,7 @@ async function fetchJsonWithTimeout(url: string, init: RequestInit = {}, timeout
   }
 }
 
-function serializeMenu(menu: any) {
-  const isActive = menu.is_active === undefined ? true : Boolean(menu.is_active);
-  const inventoryAvailable = menu.inventory_available === undefined ? Boolean(menu.in_stock) : Boolean(menu.inventory_available);
-  const override = menu.availability_override || 'auto';
-  const inStock = isActive && override === 'auto' && inventoryAvailable;
-  const unavailableReason = !isActive ? 'archived' : override === 'force_off' ? 'manual' : !inventoryAvailable ? 'inventory' : 'available';
-  return {
-    id: menu.id,
-    name: menu.name,
-    category: menu.category,
-    price: Number(menu.price),
-    inStock,
-    displayed: inStock ? 1 : 0,
-    stock: Number(menu.stock || 0),
-    outlet: menu.outlet,
-    image: menu.image_url,
-    description: menu.description || '',
-    isActive,
-    inventoryAvailable,
-    availabilityOverride: override,
-    availabilityReason: menu.availability_reason || '',
-    availabilityUpdatedBy: menu.availability_updated_by || '',
-    availabilityUpdatedAt: menu.availability_updated_at,
-    unavailableReason,
-    source: 'local'
-  };
-}
+
 
 // GET /api/menu/external — menu lokal untuk integrasi server-to-server.
 router.get("/external", requireApiKeyScope('menu:read'), async (req: Request, res: Response) => {
@@ -124,11 +100,12 @@ router.get("/external", requireApiKeyScope('menu:read'), async (req: Request, re
       name: item.name,
       category: item.category,
       price: Number(item.price),
-      in_stock: Boolean(item.in_stock),
-      inventory_available: Boolean(item.inventory_available),
+      in_stock: serializeMenu(item).inStock,
+      inventory_available: serializeMenu(item).inventoryAvailable,
       availability_override: item.availability_override,
       availability_reason: item.availability_reason || '',
-      stock: Number(item.stock),
+      stock: serializeMenu(item).stock,
+      stockMode: serializeMenu(item).stockMode,
       outlet: item.outlet,
       image_url: item.image_url,
       description: item.description || ''
@@ -213,7 +190,7 @@ router.post("/", requireMenuAdmin, async (req: Request, res: Response) => {
 
   try {
     const newId = Date.now().toString();
-    const isStock = parseInt(stock) > 0 ? 1 : 0;
+    const isStock = isUnlimitedRetail({ outlet, category }) || parseInt(stock) > 0 ? 1 : 0;
     const stockVal = parseInt(stock) || 0;
     const outletVal = outlet || "ngolab";
     const imageVal = saveBase64Image(image) || `https://picsum.photos/seed/${name.replace(/\s+/g, '')}/400/300`;
@@ -234,7 +211,8 @@ router.post("/", requireMenuAdmin, async (req: Request, res: Response) => {
       price: parseInt(price),
       inStock: Boolean(isStock),
       displayed: isStock ? 1 : 0,
-      stock: stockVal,
+      stock: isUnlimitedRetail({ outlet: outletVal, category }) ? null : stockVal,
+      stockMode: isUnlimitedRetail({ outlet: outletVal, category }) ? 'unlimited' : 'finite',
       outlet: outletVal,
       image: imageVal,
       description: description || ""
@@ -259,8 +237,9 @@ router.put("/:id", requireMenuAdmin, async (req: Request, res: Response) => {
     const newName = name || current.name;
     const newCategory = category || current.category;
     const newPrice = price !== undefined ? parseInt(price) : current.price;
-    const newStock = stock !== undefined ? parseInt(stock) : current.stock;
-    const newInventoryAvailable = stock !== undefined ? newStock > 0 : Boolean(current.inventory_available);
+    const unlimited = isUnlimitedRetail({ outlet: current.outlet, category: newCategory });
+    const newStock = !unlimited && stock !== undefined ? parseInt(stock) : current.stock;
+    const newInventoryAvailable = unlimited || (stock !== undefined ? newStock > 0 : Boolean(current.inventory_available));
     const newInStock = Boolean(current.is_active) && current.availability_override === 'auto' && newInventoryAvailable;
     const newImage = image ? saveBase64Image(image) : current.image_url;
     const newDescription = description !== undefined ? description : current.description;
@@ -281,7 +260,8 @@ router.put("/:id", requireMenuAdmin, async (req: Request, res: Response) => {
       price: newPrice,
       inStock: Boolean(newInStock),
       displayed: newInStock ? 1 : 0,
-      stock: newStock,
+      stock: isUnlimitedRetail({ outlet: current.outlet, category: newCategory }) ? null : newStock,
+      stockMode: isUnlimitedRetail({ outlet: current.outlet, category: newCategory }) ? 'unlimited' : 'finite',
       outlet: current.outlet,
       image: newImage,
       description: newDescription || ""
@@ -364,7 +344,7 @@ router.patch('/:id/availability', requireMenuStaff, async (req: Request, res: Re
     const actor = getVerifiedActor(req);
     await db.query(
       `UPDATE menus SET availability_override = ?, availability_reason = ?, availability_updated_by = ?,
-       availability_updated_at = NOW(), in_stock = IF(is_active = 1 AND inventory_available = 1 AND ? = 'auto', 1, 0)
+       availability_updated_at = NOW(), in_stock = IF(is_active = 1 AND (inventory_available = 1 OR ${RETAIL_UNLIMITED_SQL}) AND ? = 'auto', 1, 0)
        WHERE id = ? AND outlet = ?`,
       [override, override === 'force_off' ? reason : null, actor, override, req.params.id, outlet]
     );
@@ -372,7 +352,7 @@ router.patch('/:id/availability', requireMenuStaff, async (req: Request, res: Re
     const item = serializeMenu(updated[0]);
     await addAuditLog(actor, override === 'force_off' ? 'Nonaktifkan Menu Sementara' : 'Aktifkan Mode Otomatis Menu', `${item.name}${reason ? ` (${reason})` : ''}`, override === 'force_off' ? 'warning' : 'success');
     req.app.get('io')?.emit('menu_availability_updated', item);
-    res.json({ message: override === 'force_off' ? 'Menu dinonaktifkan sementara.' : 'Menu kembali mengikuti stok inventori.', item });
+    res.json({ message: override === 'force_off' ? 'Menu dinonaktifkan sementara.' : isUnlimitedRetail(updated[0]) ? 'Retail tersedia.' : 'Menu kembali mengikuti stok inventori.', item });
   } catch (error: any) {
     const timedOut = error?.name === 'AbortError';
     console.error('Menu availability update failed', error);
@@ -385,11 +365,12 @@ router.patch('/:id/availability', requireMenuStaff, async (req: Request, res: Re
 // PATCH /api/menu/:id/archive — Arsipkan atau pulihkan master menu.
 router.patch('/:id/archive', requireMenuAdmin, async (req: Request, res: Response) => {
   try {
-    const isActive = req.body.isActive === true;
+    if (typeof req.body.isActive !== 'boolean') return res.status(400).json({ message: 'Status arsip tidak valid.' });
+    const isActive = req.body.isActive;
     const [rows]: any = await db.query('SELECT * FROM menus WHERE id = ? LIMIT 1', [req.params.id]);
     if (!rows.length) return res.status(404).json({ message: 'Menu tidak ditemukan.' });
     await db.query(
-      `UPDATE menus SET is_active = ?, in_stock = IF(? = 1 AND inventory_available = 1 AND availability_override = 'auto', 1, 0) WHERE id = ?`,
+      `UPDATE menus SET is_active = ?, in_stock = IF(? = 1 AND (inventory_available = 1 OR ${RETAIL_UNLIMITED_SQL}) AND availability_override = 'auto', 1, 0) WHERE id = ?`,
       [isActive ? 1 : 0, isActive ? 1 : 0, req.params.id]
     );
     const [updated]: any = await db.query('SELECT * FROM menus WHERE id = ?', [req.params.id]);
@@ -503,7 +484,7 @@ router.patch("/:id/toggle-stock", requireMenuStaff, async (req: Request, res: Re
     const actor = getVerifiedActor(req);
     await db.query(
       `UPDATE menus SET availability_override = ?, availability_reason = ?, availability_updated_by = ?,
-       availability_updated_at = NOW(), in_stock = IF(is_active = 1 AND inventory_available = 1 AND ? = 'auto', 1, 0)
+       availability_updated_at = NOW(), in_stock = IF(is_active = 1 AND (inventory_available = 1 OR ${RETAIL_UNLIMITED_SQL}) AND ? = 'auto', 1, 0)
        WHERE id = ?`,
       [override, override === 'force_off' ? 'Dinonaktifkan melalui tombol cepat' : null, actor, override, id]
     );
