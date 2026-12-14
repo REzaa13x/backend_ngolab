@@ -5,10 +5,12 @@ import { normalizeEmail } from "../lib/auth.js";
 import { upgradeLegacyPassword } from "../lib/passwordUpgrade.js";
 import { getAuthTokenSecret, issueAuthToken, isRoleAllowed } from "../lib/authToken.js";
 import { requireAuthenticated } from "../middleware/authSession.js";
-import { ensureMemberForUser, getMemberProfile } from "../lib/membershipService.js";
+import { ensureMemberForUser, getMemberProfile, creditPoints } from "../lib/membershipService.js";
 import { isPublicStaffRole, PUBLIC_STAFF_ROLES } from "../lib/staffRegistration.js";
 import { createEmailOtp, maskEmail, verifyEmailOtp } from "../lib/emailOtpService.js";
 import { sendOtpEmail } from "../lib/emailService.js";
+import { isUserSuspended } from "../lib/userLifecycle.js";
+import { buildVerifyEmailUrl, WELCOME_BONUS_POINTS } from "../lib/quickRegisterHelper.js";
 
 const router = Router();
 
@@ -32,7 +34,7 @@ router.post("/login", async (req: Request, res: Response) => {
     let customer: any = null;
     if (candidatePhone || normalizedEmail || loginIdentifier) {
       const [customers]: any = await db.query(
-        `SELECT id, nama, nim, coin_balance, avatar_url, phone, role, email, email_verified_at, rfid_tag_id, password_hash 
+        `SELECT id, nama, nim, coin_balance, avatar_url, phone, role, COALESCE(status, 'active') AS status, email, email_verified_at, rfid_tag_id, password_hash 
          FROM users 
          WHERE phone = ? OR nim = ? OR email = ? OR id = ? 
          LIMIT 1`,
@@ -61,6 +63,14 @@ router.post("/login", async (req: Request, res: Response) => {
         return res.status(401).json({ success: false, message: "Password salah" });
       }
 
+      if (isUserSuspended(customer.status)) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_SUSPENDED",
+          message: "Akun Anda sedang ditangguhkan (suspended). Silakan hubungi admin.",
+        });
+      }
+
       if (needsPasswordUpgrade(customer.password_hash)) {
         await upgradeLegacyPassword('users', customer.id, password);
       }
@@ -72,6 +82,14 @@ router.post("/login", async (req: Request, res: Response) => {
         phone: customer.phone,
         nim: customer.nim,
       });
+
+      if (isUserSuspended(customer.status, member?.status)) {
+        return res.status(403).json({
+          success: false,
+          code: "ACCOUNT_SUSPENDED",
+          message: "Keanggotaan Anda sedang tidak aktif / ditangguhkan. Silakan hubungi admin.",
+        });
+      }
       const profile = await getMemberProfile(customer.id);
 
       const user = {
@@ -758,6 +776,7 @@ router.post("/verify-email/request", async (req: Request, res: Response) => {
       otp: created.otp,
       purpose: "VERIFY_EMAIL",
       recipientName: userRow.nama,
+      activationUrl: buildVerifyEmailUrl(targetEmail, created.otp),
     });
 
     return res.json({
@@ -779,47 +798,129 @@ router.post("/verify-email/request", async (req: Request, res: Response) => {
   }
 });
 
-// POST /api/auth/verify-email/confirm — Konfirmasi OTP aktivasi email
+// POST /api/auth/verify-email/confirm — Konfirmasi OTP aktivasi email, opsional atur password baru, & klaim +100 Welcome Points
 router.post("/verify-email/confirm", async (req: Request, res: Response) => {
+  const targetEmail = normalizeEmail(req.body.email);
+  const otp = String(req.body.otp || req.body.code || "").trim();
+  const rawNewPassword = req.body.new_password ?? req.body.newPassword ?? req.body.password;
+  const newPassword = typeof rawNewPassword === "string" ? rawNewPassword.trim() : "";
+
+  if (!targetEmail || !otp) {
+    return res.status(400).json({ success: false, message: "Email dan kode OTP wajib diisi." });
+  }
+  if (newPassword && newPassword.length < 6) {
+    return res.status(400).json({ success: false, message: "Password baru minimal 6 karakter." });
+  }
+
+  const connection = await db.getConnection();
   try {
-    const targetEmail = normalizeEmail(req.body.email);
-    const otp = String(req.body.otp || req.body.code || "").trim();
-    if (!targetEmail || !otp) {
-      return res.status(400).json({ success: false, message: "Email dan kode OTP wajib diisi." });
-    }
+    await connection.beginTransaction();
 
     const verified = await verifyEmailOtp({
       email: targetEmail,
       purpose: "VERIFY_EMAIL",
       otp,
+      executor: connection,
     });
 
-    const userId = verified.payload?.user_id;
-    if (userId) {
-      await db.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?", [userId]);
-      await db.query(
-        `UPDATE member_identifiers mi
-         JOIN members m ON m.id = mi.member_id
-         SET mi.is_verified = 1, mi.verified_at = NOW()
-         WHERE m.user_id = ? AND mi.identifier_type = 'EMAIL'`,
-        [userId]
-      );
-    } else {
-      await db.query("UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE email = ?", [targetEmail]);
+    const payloadUserId = verified.payload?.user_id;
+    const [userRows]: any = payloadUserId
+      ? await connection.query(
+          "SELECT id, nama, email, phone, nim, email_verified_at, coin_balance FROM users WHERE id = ? LIMIT 1 FOR UPDATE",
+          [payloadUserId]
+        )
+      : await connection.query(
+          "SELECT id, nama, email, phone, nim, email_verified_at, coin_balance FROM users WHERE email = ? LIMIT 1 FOR UPDATE",
+          [targetEmail]
+        );
+
+    if (!userRows.length) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: "Akun member tidak ditemukan." });
     }
+
+    const userRow = userRows[0];
+    let passwordUpdated = false;
+    if (newPassword) {
+      const hashed = await hashPassword(newPassword);
+      await connection.query(
+        "UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()), password_hash = ?, password_plain = NULL WHERE id = ?",
+        [hashed, userRow.id]
+      );
+      passwordUpdated = true;
+    } else {
+      await connection.query(
+        "UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?",
+        [userRow.id]
+      );
+    }
+
+    const member = await ensureMemberForUser(connection, userRow.id, {
+      nama: userRow.nama,
+      email: userRow.email || targetEmail,
+      phone: userRow.phone || null,
+      nim: userRow.nim || null,
+    });
+
+    await connection.query(
+      `UPDATE member_identifiers
+       SET is_verified = 1, verified_at = NOW()
+       WHERE member_id = ? AND identifier_type = 'EMAIL'`,
+      [member.id]
+    );
+
+    // Berikan +100 Welcome Points secara idempoten jika belum pernah menerima bonus pendaftaran
+    const [existingWelcomeCoin]: any = await connection.query(
+      "SELECT id FROM coin_transactions WHERE user_id = ? AND description LIKE '%Bonus Pendaftaran%' LIMIT 1",
+      [userRow.id]
+    );
+    let welcomePointsAwarded = 0;
+    let currentPoints = Number(userRow.coin_balance || 0);
+
+    if (existingWelcomeCoin.length === 0) {
+      const creditResult = await creditPoints({
+        connection,
+        memberId: member.id,
+        points: WELCOME_BONUS_POINTS,
+        transactionType: "BONUS",
+        referenceType: "WELCOME",
+        referenceId: userRow.id,
+        idempotencyKey: `welcome-bonus:${userRow.id}`,
+        description: "Bonus Pendaftaran (Verifikasi Email)",
+      });
+      currentPoints = creditResult.newBalance;
+      if (!creditResult.repeated && creditResult.credited > 0) {
+        welcomePointsAwarded = creditResult.credited;
+        await connection.query(
+          "INSERT INTO coin_transactions (id, user_id, user_name, type, amount, description) VALUES (?, ?, ?, 'earn', ?, 'Bonus Pendaftaran (Verifikasi Email)')",
+          [`ct-${Date.now()}`, userRow.id, userRow.nama, creditResult.credited]
+        ).catch(() => {});
+      }
+    }
+
+    await connection.commit();
+    await addAuditLog(userRow.nama, "Verifikasi Email Member", `${targetEmail} (+${welcomePointsAwarded} Welcome Points)`);
 
     return res.json({
       success: true,
-      message: "Email berhasil diverifikasi! Fitur penukaran voucher kini aktif penuh.",
+      message: welcomePointsAwarded > 0
+        ? `Email berhasil diverifikasi! +${welcomePointsAwarded} Welcome Points telah masuk dan semua fitur kini aktif.`
+        : "Email berhasil diverifikasi! Fitur penukaran voucher & NGOLAB-GAMI kini aktif penuh.",
       emailVerified: true,
+      welcomePointsAwarded,
+      currentPoints,
+      passwordUpdated,
     });
   } catch (err: any) {
+    await connection.rollback();
     const status = err?.statusCode || 500;
     return res.status(status).json({
       success: false,
       code: err?.code,
       message: err?.statusCode ? err.message : "Gagal memverifikasi email",
     });
+  } finally {
+    connection.release();
   }
 });
 

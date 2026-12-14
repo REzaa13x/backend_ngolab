@@ -14,11 +14,16 @@ import {
   Ticket,
   KeyRound,
   Eye,
-  EyeOff
+  EyeOff,
+  Trash2,
+  Ban,
+  ShieldCheck,
+  AlertTriangle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '@/src/lib/utils';
 import { authFetch } from '../lib/authFetch';
+import { useAuth } from '../contexts/AuthContext';
 
 interface User {
   id: string;
@@ -27,8 +32,12 @@ interface User {
   coin_balance: number;
   avatar_url: string;
   email?: string;
+  email_verified_at?: string | null;
   phone?: string;
   role?: string;
+  status?: 'active' | 'suspended' | string;
+  member_code?: string | null;
+  member_status?: 'ACTIVE' | 'INACTIVE' | string | null;
   password?: string;
   password_plain?: string;
   active_vouchers_count?: number;
@@ -52,8 +61,11 @@ const getRoleBadgeColor = (role?: string) => {
 };
 
 export default function UserManagement() {
+  const { user: currentStaff } = useAuth();
+  const canManageLifecycle = currentStaff?.role === 'Super Admin' || currentStaff?.role === 'Admin';
   const [users, setUsers] = useState<User[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
   
   // Add User Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -65,6 +77,12 @@ export default function UserManagement() {
   const [coinAmount, setCoinAmount] = useState('');
   const [coinDescription, setCoinDescription] = useState('Hadiah koin dari aktivitas game/kiosk');
   const [isSavingCoins, setIsSavingCoins] = useState(false);
+
+  // Suspend & Delete Confirmation State
+  const [confirmSuspendUser, setConfirmSuspendUser] = useState<User | null>(null);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState<User | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
 
   const [toast, setToast] = useState('');
 
@@ -206,14 +224,76 @@ export default function UserManagement() {
     }
   };
 
-  const filteredUsers = users.filter(user => 
-    user.nama.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.nim.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (user.email && user.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (user.phone && user.phone.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (user.role && user.role.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const isSuspendedAccount = (u: User) =>
+    String(u.status || 'active').toLowerCase() === 'suspended' ||
+    String(u.member_status || '').toUpperCase() === 'INACTIVE';
+
+  const handleToggleSuspend = async (target: User) => {
+    setIsUpdatingStatus(true);
+    const nextStatus = isSuspendedAccount(target) ? 'active' : 'suspended';
+    try {
+      const res = await authFetch(`/api/users/${encodeURIComponent(target.id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || 'Gagal mengubah status akun');
+        return;
+      }
+      setConfirmSuspendUser(null);
+      if (editingUser?.id === target.id) {
+        setEditingUser(prev => prev ? { ...prev, status: nextStatus, member_status: nextStatus === 'suspended' ? 'INACTIVE' : 'ACTIVE' } : null);
+      }
+      fetchUsers();
+      showToast(data.message || (nextStatus === 'suspended' ? 'Akun berhasil ditangguhkan!' : 'Akun berhasil diaktifkan!'));
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan koneksi');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const handleDeleteUser = async (target: User) => {
+    setIsDeletingUser(true);
+    try {
+      const res = await authFetch(`/api/users/${encodeURIComponent(target.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.message || 'Gagal menghapus pengguna');
+        return;
+      }
+      setConfirmDeleteUser(null);
+      if (editingUser?.id === target.id) setEditingUser(null);
+      fetchUsers();
+      showToast(data.message || 'Pengguna berhasil dihapus!');
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan koneksi');
+    } finally {
+      setIsDeletingUser(false);
+    }
+  };
+
+  const filteredUsers = users.filter(user => {
+    const suspended = isSuspendedAccount(user);
+    if (statusFilter === 'active' && suspended) return false;
+    if (statusFilter === 'suspended' && !suspended) return false;
+    const term = searchTerm.toLowerCase();
+    return (
+      (user.nama || '').toLowerCase().includes(term) ||
+      (user.nim || '').toLowerCase().includes(term) ||
+      (user.id || '').toLowerCase().includes(term) ||
+      (user.member_code && user.member_code.toLowerCase().includes(term)) ||
+      (user.email && user.email.toLowerCase().includes(term)) ||
+      (user.phone && user.phone.toLowerCase().includes(term)) ||
+      (user.role && user.role.toLowerCase().includes(term))
+    );
+  });
 
   return (
     <div className="space-y-6 pb-12">
@@ -246,16 +326,39 @@ export default function UserManagement() {
         </button>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative flex-1 group w-full max-w-md">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 transition-colors" />
-        <input
-          type="text"
-          placeholder="Cari berdasarkan nama atau NIM..."
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-          className="w-full bg-white border border-slate-100 rounded-2xl pl-12 pr-4 py-3.5 text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all font-medium shadow-sm"
-        />
+      {/* Search Bar & Status Filter */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="relative flex-1 group w-full max-w-md">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 transition-colors" />
+          <input
+            type="text"
+            placeholder="Cari nama, NIM, email, no. HP, atau kode member..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            className="w-full bg-white border border-slate-100 rounded-2xl pl-12 pr-4 py-3.5 text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all font-medium shadow-sm"
+          />
+        </div>
+        <div className="inline-flex bg-white border border-slate-100 rounded-2xl p-1 shadow-sm self-start">
+          {([
+            { id: 'all', label: `Semua (${users.length})` },
+            { id: 'active', label: `Aktif (${users.filter(u => !isSuspendedAccount(u)).length})` },
+            { id: 'suspended', label: `Ditangguhkan (${users.filter(u => isSuspendedAccount(u)).length})` },
+          ] as const).map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={cn(
+                'px-3.5 py-2 rounded-xl text-xs font-bold transition-all',
+                statusFilter === tab.id
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* User Grid */}
@@ -293,8 +396,19 @@ export default function UserManagement() {
                         <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded-md border ${getRoleBadgeColor(user.role)}`}>
                           {user.role || 'Pelanggan'}
                         </span>
+                        {isSuspendedAccount(user) ? (
+                          <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border bg-rose-50 text-rose-600 border-rose-200">
+                            Ditangguhkan
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200">
+                            Aktif
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">NIM / ID: {user.nim}</p>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">
+                        NIM / ID: {user.nim}{user.member_code ? ` · ${user.member_code}` : ''}
+                      </p>
                     </div>
                   </div>
                   <button
@@ -390,16 +504,43 @@ export default function UserManagement() {
                 </div>
               </div>
 
-              <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
                 <div className="text-[10px] text-slate-400 font-semibold">
                   Terdaftar: {user.created_at ? new Date(user.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
                 </div>
-                <button
-                  onClick={() => openUserManager(user)}
-                  className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-1"
-                >
-                  Lihat Aktivitas <ArrowUpRight size={10} />
-                </button>
+                <div className="flex items-center gap-2">
+                  {canManageLifecycle && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmSuspendUser(user)}
+                        title={isSuspendedAccount(user) ? 'Aktifkan kembali akun' : 'Tangguhkan (Suspend) akun'}
+                        className={cn(
+                          'p-1.5 rounded-lg border transition-all',
+                          isSuspendedAccount(user)
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-600 hover:bg-emerald-100'
+                            : 'bg-amber-50 border-amber-200 text-amber-600 hover:bg-amber-100'
+                        )}
+                      >
+                        {isSuspendedAccount(user) ? <ShieldCheck size={13} /> : <Ban size={13} />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteUser(user)}
+                        title="Hapus akun permanen"
+                        className="p-1.5 rounded-lg border bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100 transition-all"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => openUserManager(user)}
+                    className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-1"
+                  >
+                    Kelola <ArrowUpRight size={10} />
+                  </button>
+                </div>
               </div>
             </motion.div>
           ))}
@@ -637,6 +778,37 @@ export default function UserManagement() {
                 </div>
               </form>
 
+              {canManageLifecycle && (
+                <div className="mt-6 pt-5 border-t border-slate-100">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Aksi Keamanan & Status Akun</p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmSuspendUser(editingUser)}
+                      className={cn(
+                        'py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border transition-all',
+                        isSuspendedAccount(editingUser)
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                          : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'
+                      )}
+                    >
+                      {isSuspendedAccount(editingUser) ? (
+                        <><ShieldCheck size={15} /> Aktifkan Akun</>
+                      ) : (
+                        <><Ban size={15} /> Suspend Akun</>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteUser(editingUser)}
+                      className="py-3 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 border bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100 transition-all"
+                    >
+                      <Trash2 size={15} /> Hapus Permanen
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-8 pt-6 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-4">
                   <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -752,6 +924,120 @@ export default function UserManagement() {
                   </button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ═══════════════════ CONFIRM SUSPEND / ACTIVATE MODAL ═══════════════════ */}
+      <AnimatePresence>
+        {confirmSuspendUser && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => !isUpdatingStatus && setConfirmSuspendUser(null)}
+              className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-7"
+            >
+              <div className="flex items-start gap-3 mb-4">
+                <div className={cn(
+                  'p-3 rounded-2xl shrink-0',
+                  isSuspendedAccount(confirmSuspendUser) ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'
+                )}>
+                  {isSuspendedAccount(confirmSuspendUser) ? <ShieldCheck size={22} /> : <Ban size={22} />}
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {isSuspendedAccount(confirmSuspendUser) ? 'Aktifkan Kembali Akun?' : 'Tangguhkan (Suspend) Akun?'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {isSuspendedAccount(confirmSuspendUser)
+                      ? `Akun ${confirmSuspendUser.nama} akan diaktifkan kembali dan dapat login serta menukar poin/voucher.`
+                      : `Akun ${confirmSuspendUser.nama} akan ditangguhkan sementara. Pengguna tidak dapat login, mengumpulkan poin, atau menukar voucher hingga diaktifkan kembali.`}
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => setConfirmSuspendUser(null)}
+                  className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => handleToggleSuspend(confirmSuspendUser)}
+                  className={cn(
+                    'flex-1 py-3 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-60',
+                    isSuspendedAccount(confirmSuspendUser)
+                      ? 'bg-emerald-600 hover:bg-emerald-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  )}
+                >
+                  {isUpdatingStatus
+                    ? 'Memproses...'
+                    : isSuspendedAccount(confirmSuspendUser)
+                      ? 'Ya, Aktifkan'
+                      : 'Ya, Suspend'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ═══════════════════ CONFIRM DELETE USER MODAL ═══════════════════ */}
+      <AnimatePresence>
+        {confirmDeleteUser && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => !isDeletingUser && setConfirmDeleteUser(null)}
+              className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-7"
+            >
+              <div className="flex items-start gap-3 mb-4">
+                <div className="p-3 rounded-2xl bg-rose-50 text-rose-600 shrink-0">
+                  <AlertTriangle size={22} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Hapus Akun Permanen?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Akun <span className="font-bold text-slate-800">{confirmDeleteUser.nama}</span> ({confirmDeleteUser.email || confirmDeleteUser.id}) beserta profil membership, saldo poin, dan voucher aktifnya akan <span className="font-bold text-rose-600">dihapus permanen</span> dan tidak dapat dibatalkan. Riwayat omzet pesanan toko tetap dipertahankan.
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={() => setConfirmDeleteUser(null)}
+                  className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={() => handleDeleteUser(confirmDeleteUser)}
+                  className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-60"
+                >
+                  {isDeletingUser ? 'Menghapus...' : 'Ya, Hapus Permanen'}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

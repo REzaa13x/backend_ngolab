@@ -169,7 +169,7 @@ async function startServer() {
       const token = typeof socket.handshake.auth?.token === 'string' ? socket.handshake.auth.token : '';
       const tokenIdentity = authenticateAuthorization(token ? `Bearer ${token}` : undefined, { secret: authTokenSecret });
       const identity = tokenIdentity ? await lookupCurrentIdentity(tokenIdentity) : null;
-      if (!identity || !isRoleAllowed(identity, ['Super Admin', 'Kasir', 'Koki'])) {
+      if (!identity || !isRoleAllowed(identity, ['Super Admin', 'Admin', 'Kasir', 'Koki', 'Support'])) {
         return next(new Error('Sesi Socket.io staf tidak valid'));
       }
       socket.data.auth = identity;
@@ -179,6 +179,21 @@ async function startServer() {
     }
   });
 
+  // Namespace publik read-only untuk Layar Pelanggan (/customer-display) & Papan Antrean (/queue-board)
+  const displayIo = io.of('/display');
+  displayIo.on('connection', displaySocket => {
+    const rawOutlet = String(displaySocket.handshake.query?.outlet || 'ngolab').toLowerCase();
+    const initialOutlet = rawOutlet === 'coworking' ? 'coworking' : 'ngolab';
+    displaySocket.join(`outlet:${initialOutlet}`);
+
+    displaySocket.on('display:join_outlet', (requestedOutlet: unknown) => {
+      const nextOutlet = String(requestedOutlet || '').toLowerCase() === 'coworking' ? 'coworking' : 'ngolab';
+      displaySocket.leave('outlet:ngolab');
+      displaySocket.leave('outlet:coworking');
+      displaySocket.join(`outlet:${nextOutlet}`);
+    });
+  });
+
   await testDbConnection();
   // Gagal tertutup: konfigurasi folder bukti yang tidak aman harus menghentikan layanan.
   assertPaymentProofStorageOutsideRoot();
@@ -186,6 +201,24 @@ async function startServer() {
 
   io.on('connection', socket => {
     console.log('Client connected:', socket.id);
+
+    socket.on('cfd:sync', (payload: any) => {
+      const safeOutlet = String(payload?.outlet || '').toLowerCase() === 'coworking' ? 'coworking' : 'ngolab';
+      displayIo.to(`outlet:${safeOutlet}`).emit('cfd:state', {
+        ...(payload?.state || {}),
+        outlet: safeOutlet,
+        updatedAt: Date.now(),
+      });
+    });
+
+    socket.on('cfd:clear', (payload: any) => {
+      const safeOutlet = String(payload?.outlet || '').toLowerCase() === 'coworking' ? 'coworking' : 'ngolab';
+      displayIo.to(`outlet:${safeOutlet}`).emit('cfd:clear', {
+        outlet: safeOutlet,
+        updatedAt: Date.now(),
+      });
+    });
+
     socket.on('disconnect', () => console.log('Client disconnected:', socket.id));
   });
 

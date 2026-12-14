@@ -3,6 +3,7 @@ import { RETAIL_UNLIMITED_SQL } from '../lib/menuAvailability.js';
 import mysql from "mysql2/promise";
 import { loyaltySchemaChanges } from "../lib/loyaltyHelper.js";
 import { orderItemSchemaChanges } from "../lib/orderItems.js";
+import { buildFkCascadeMigrationSql } from "../lib/userLifecycle.js";
 
 // MySQL Connection Pool untuk Papan Digital
 const configuredDb = process.env.DB_NAME || "ngola_geasture_adm";
@@ -649,7 +650,7 @@ export async function testDbConnection() {
           UNIQUE KEY \`uq_members_member_code\` (\`member_code\`),
           KEY \`idx_members_current_tier_id\` (\`current_tier_id\`),
           KEY \`idx_members_status\` (\`status\`),
-          CONSTRAINT \`fk_members_user_id\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
+          CONSTRAINT \`fk_members_user_id\` FOREIGN KEY (\`user_id\`) REFERENCES \`users\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE,
           CONSTRAINT \`fk_members_tier_id\` FOREIGN KEY (\`current_tier_id\`) REFERENCES \`member_tiers\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
       `);
@@ -668,7 +669,7 @@ export async function testDbConnection() {
           PRIMARY KEY (\`id\`),
           UNIQUE KEY \`uq_member_identifiers_type_value\` (\`identifier_type\`, \`identifier_value\`),
           KEY \`idx_member_identifiers_member_id\` (\`member_id\`),
-          CONSTRAINT \`fk_member_identifiers_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT
+          CONSTRAINT \`fk_member_identifiers_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
       `);
 
@@ -685,7 +686,7 @@ export async function testDbConnection() {
           PRIMARY KEY (\`id\`),
           UNIQUE KEY \`uq_loyalty_accounts_member_id\` (\`member_id\`),
           KEY \`idx_loyalty_accounts_current_period_id\` (\`current_period_id\`),
-          CONSTRAINT \`fk_loyalty_accounts_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
+          CONSTRAINT \`fk_loyalty_accounts_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE,
           CONSTRAINT \`fk_loyalty_accounts_period_id\` FOREIGN KEY (\`current_period_id\`) REFERENCES \`loyalty_periods\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
       `);
@@ -708,7 +709,7 @@ export async function testDbConnection() {
           KEY \`idx_loyalty_tx_reference\` (\`reference_type\`, \`reference_id\`),
           KEY \`idx_loyalty_tx_type_created\` (\`transaction_type\`, \`created_at\`),
           KEY \`idx_loyalty_tx_period_id\` (\`period_id\`),
-          CONSTRAINT \`fk_loyalty_tx_account_id\` FOREIGN KEY (\`loyalty_account_id\`) REFERENCES \`loyalty_accounts\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
+          CONSTRAINT \`fk_loyalty_tx_account_id\` FOREIGN KEY (\`loyalty_account_id\`) REFERENCES \`loyalty_accounts\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE,
           CONSTRAINT \`fk_loyalty_tx_period_id\` FOREIGN KEY (\`period_id\`) REFERENCES \`loyalty_periods\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
       `);
@@ -729,7 +730,7 @@ export async function testDbConnection() {
           KEY \`idx_tier_histories_period_id\` (\`period_id\`),
           KEY \`idx_tier_histories_tier_id\` (\`tier_id\`),
           KEY \`idx_tier_histories_previous_tier_id\` (\`previous_tier_id\`),
-          CONSTRAINT \`fk_tier_histories_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
+          CONSTRAINT \`fk_tier_histories_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE,
           CONSTRAINT \`fk_tier_histories_tier_id\` FOREIGN KEY (\`tier_id\`) REFERENCES \`member_tiers\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
           CONSTRAINT \`fk_tier_histories_prev_tier_id\` FOREIGN KEY (\`previous_tier_id\`) REFERENCES \`member_tiers\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL,
           CONSTRAINT \`fk_tier_histories_period_id\` FOREIGN KEY (\`period_id\`) REFERENCES \`loyalty_periods\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL
@@ -784,7 +785,7 @@ export async function testDbConnection() {
           KEY \`idx_redemptions_status\` (\`status\`),
           KEY \`idx_redemptions_expires_at\` (\`expires_at\`),
           KEY \`idx_redemptions_fulfilled_staff\` (\`fulfilled_by_staff_id\`),
-          CONSTRAINT \`fk_redemptions_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
+          CONSTRAINT \`fk_redemptions_member_id\` FOREIGN KEY (\`member_id\`) REFERENCES \`members\` (\`id\`) ON UPDATE CASCADE ON DELETE CASCADE,
           CONSTRAINT \`fk_redemptions_reward_id\` FOREIGN KEY (\`reward_id\`) REFERENCES \`rewards\` (\`id\`) ON UPDATE CASCADE ON DELETE RESTRICT,
           CONSTRAINT \`fk_redemptions_staff_id\` FOREIGN KEY (\`fulfilled_by_staff_id\`) REFERENCES \`staff\` (\`id\`) ON UPDATE CASCADE ON DELETE SET NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -928,6 +929,38 @@ export async function testDbConnection() {
       console.log("✅ Table 'email_otps' verified/created");
     } catch (otpErr: any) {
       console.warn("⚠️ Email OTP Table migration warning:", otpErr.message);
+    }
+
+    // Migration 009: Kolom status pada users (suspend/aktif) + FK ON DELETE CASCADE agar hapus user tidak kena #1451
+    try {
+      const [userCols]: any = await connection.query("SHOW COLUMNS FROM `users`");
+      if (!userCols.some((c: any) => c.Field === "status")) {
+        await connection.query("ALTER TABLE `users` ADD COLUMN `status` VARCHAR(30) NOT NULL DEFAULT 'active' AFTER `role`");
+        console.log("✅ Added column 'status' to 'users'");
+      }
+
+      const [fkRows]: any = await connection.query(
+        `SELECT TABLE_NAME, CONSTRAINT_NAME, DELETE_RULE
+         FROM information_schema.REFERENTIAL_CONSTRAINTS
+         WHERE CONSTRAINT_SCHEMA = DATABASE()
+           AND CONSTRAINT_NAME IN (
+             'fk_members_user_id',
+             'fk_member_identifiers_member_id',
+             'fk_loyalty_accounts_member_id',
+             'fk_loyalty_tx_account_id',
+             'fk_tier_histories_member_id',
+             'fk_redemptions_member_id'
+           )`
+      );
+      const fkStatements = buildFkCascadeMigrationSql(fkRows || []);
+      for (const sql of fkStatements) {
+        await connection.query(sql);
+      }
+      if (fkStatements.length > 0) {
+        console.log(`✅ Upgraded ${fkStatements.length} membership foreign key(s) to ON DELETE CASCADE`);
+      }
+    } catch (fkErr: any) {
+      console.warn("⚠️ User status / FK cascade migration warning:", fkErr.message);
     }
 
   } catch (error: any) {
