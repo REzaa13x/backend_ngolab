@@ -12,6 +12,7 @@ import { getVerifiedActor, requireRoles } from "../middleware/authSession.js";
 import { consumeInventoryForOrder, emitInventoryChanges, restoreInventoryForOrder } from "../lib/inventoryDb.js";
 import { awardOrderPoints } from "../lib/loyaltyHelper.js";
 import { consumeResolvedVoucher, resolveMemberVoucherByCode, restoreOrderVoucher } from "../lib/voucherResolver.js";
+import { formatPublicQueueOrder } from "../lib/quickRegisterHelper.js";
 import { buildOrderItemInsert, externalOrderPaymentState, normalizeExternalOrderItems, orderItemColumnNames } from "../lib/orderItems.js";
 import {
   buildPaymentProofFile,
@@ -32,6 +33,14 @@ const router = Router();
 // Verifikasi pembayaran tetap hanya Super Admin & Kasir.
 const requireOrderStaff = requireRoles('Super Admin', 'Kasir', 'Koki', 'Support');
 const requirePaymentStaff = requireRoles('Super Admin', 'Kasir');
+
+function notifyQueueDisplay(io: any, outlet?: string | null) {
+  if (!io || typeof io.of !== 'function') return;
+  io.of('/display').emit('queue:updated', {
+    outlet: outlet === 'coworking' ? 'coworking' : outlet === 'ngolab' ? 'ngolab' : 'all',
+    updatedAt: Date.now(),
+  });
+}
 const paymentProofUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 }
@@ -177,6 +186,39 @@ router.get("/queue-status", async (_req: Request, res: Response) => {
     });
   } catch (err: any) {
     res.status(500).json({ message: "Gagal mengambil status antrean", error: err.message });
+  }
+});
+
+// GET /api/orders/public-queue — Papan antrean publik non-sensitif untuk /queue-board dan /customer-display
+router.get("/public-queue", async (req: Request, res: Response) => {
+  try {
+    const rawOutlet = String(req.query.outlet || '').trim().toLowerCase();
+    const outletFilter = rawOutlet === 'ngolab' || rawOutlet === 'coworking' ? rawOutlet : null;
+
+    let sql = `
+      SELECT id, invoice_number, customer_name, status, outlet, order_type, created_at
+      FROM orders
+      WHERE LOWER(status) IN ('menunggu', 'sedang_diproses', 'siap')
+        AND (order_type = 'regular' OR (order_type = 'preorder' AND fulfillment_at <= NOW()))
+    `;
+    const params: any[] = [];
+    if (outletFilter) {
+      sql += ` AND outlet = ?`;
+      params.push(outletFilter);
+    }
+    sql += ` ORDER BY COALESCE(fulfillment_at, created_at) ASC LIMIT 40`;
+
+    const [rows]: any = await db.query(sql, params);
+    const formatted = (rows || []).map(formatPublicQueueOrder);
+
+    res.json({
+      outlet: outletFilter || 'all',
+      preparing: formatted.filter((o: any) => o.status === 'menunggu' || o.status === 'sedang_diproses'),
+      ready: formatted.filter((o: any) => o.status === 'siap'),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(500).json({ message: "Gagal mengambil papan antrean publik", error: err.message });
   }
 });
 
@@ -348,6 +390,7 @@ router.post("/manual", requireOrderStaff, async (req: Request, res: Response) =>
       if (finalPaymentStatus === 'lunas') io.emit("order_updated", insertedOrder[0]);
       io.emit("stats_updated");
       emitInventoryChanges(io, inventoryChanges);
+      notifyQueueDisplay(io, insertedOrder[0]?.outlet);
     }
 
     res.status(201).json({ ...insertedOrder[0], points_earned: pointsEarned, amount_received: amountPaid, change_amount: Math.max(0, amountPaid - totalPrice) });
@@ -473,6 +516,7 @@ router.post("/external", requireApiKeyScope('orders:write'), async (req: Request
       io.emit("new_order", insertedOrder[0]);
       io.emit("stats_updated");
       emitInventoryChanges(io, inventoryChanges);
+      notifyQueueDisplay(io, insertedOrder[0]?.outlet);
     }
 
     res.status(201).json({ message: "Pesanan berhasil diterima", order: insertedOrder[0] });
@@ -694,6 +738,7 @@ router.post("/:id/verify", requirePaymentStaff, async (req: Request, res: Respon
     if (io) {
       io.emit("order_updated", updatedOrder[0]);
       io.emit("stats_updated");
+      notifyQueueDisplay(io, updatedOrder[0]?.outlet);
     }
 
     res.json({ message: "Pesanan telah diverifikasi", order: updatedOrder[0], cashback });
@@ -737,6 +782,7 @@ router.post("/:id/reject", requirePaymentStaff, async (req: Request, res: Respon
       io.emit("order_updated", updatedOrder[0]);
       io.emit("stats_updated");
       emitInventoryChanges(io, inventoryChanges);
+      notifyQueueDisplay(io, updatedOrder[0]?.outlet);
     }
     res.json({ message: "Pesanan telah ditolak dan stok dikembalikan", order: updatedOrder[0] });
   } catch (err: any) {
@@ -802,6 +848,7 @@ router.patch("/:id/payment-status", requirePaymentStaff, async (req: Request, re
     if (io && updatedOrder.length > 0) {
       io.emit("order_updated", updatedOrder[0]);
       io.emit("stats_updated");
+      notifyQueueDisplay(io, updatedOrder[0]?.outlet);
     }
 
     res.json(updatedOrder[0]);
@@ -863,6 +910,7 @@ router.post("/complete-all", requireOrderStaff, async (req: Request, res: Respon
         updated.forEach((row: any) => io.emit("order_updated", normalizeOrderCreatedAt(row)));
       }
       io.emit("stats_updated");
+      notifyQueueDisplay(io, outlet);
     }
 
     res.json({
@@ -926,6 +974,7 @@ router.patch("/:id/status", requireOrderStaff, async (req: Request, res: Respons
       io.emit("order_updated", updatedOrder[0]);
       io.emit("stats_updated");
       emitInventoryChanges(io, inventoryChanges);
+      notifyQueueDisplay(io, updatedOrder[0]?.outlet);
     }
     res.json(updatedOrder[0]);
   } catch (err: any) {
