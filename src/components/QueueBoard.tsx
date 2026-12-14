@@ -135,25 +135,25 @@ export default function QueueBoard() {
   }, [outlet]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white flex flex-col p-6 lg:p-10 select-none">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col p-6 lg:p-10 select-none">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-5 mb-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-8">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/25">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-md shadow-orange-500/20">
             <Coffee className="w-7 h-7 text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-black tracking-tight text-white">
+            <h1 className="text-3xl font-black tracking-tight text-slate-900">
               Papan Antrean • {outlet === 'coworking' ? 'Coworking Space' : 'GeastEats Ngolab'}
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-500">
               Silakan ambil pesanan Anda di konter saat nomor muncul di kolom Siap Diambil
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+          <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
             {(['ngolab', 'coworking'] as OutletKey[]).map((item) => (
               <button
                 key={item}
@@ -161,8 +161,8 @@ export default function QueueBoard() {
                 onClick={() => setOutlet(item)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
                   outlet === item
-                    ? 'bg-orange-500 text-white'
-                    : 'text-slate-400 hover:text-white'
+                    ? 'bg-orange-500 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 {item === 'ngolab' ? 'Ngolab' : 'Coworking'}
@@ -179,8 +179,8 @@ export default function QueueBoard() {
             }}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
               soundEnabled
-                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-900 border-slate-800 text-slate-400'
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                : 'bg-white border-slate-200 text-slate-500'
             }`}
             title="Suara panggilan antrean"
           >
@@ -189,19 +189,19 @@ export default function QueueBoard() {
           </button>
 
           <div className="text-right pl-2">
-            <div className="text-2xl font-black tabular-nums text-white">
+            <div className="text-2xl font-black tabular-nums text-slate-900">
               {now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
             </div>
             <div className="text-[11px] flex items-center justify-end gap-1.5">
               {connected ? (
                 <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">Live</span>
+                  <Wifi className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-emerald-600 font-medium">Live</span>
                 </>
               ) : (
                 <>
-                  <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="text-amber-400">Polling</span>
+                  <WifiOff className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="text-amber-600 font-medium">Polling</span>
                 </>
               )}
             </div>
@@ -212,41 +212,41 @@ export default function QueueBoard() {
       {/* Two Columns: Preparing vs Ready */}
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-8 min-h-0">
         {/* Preparing Column */}
-        <section className="rounded-3xl bg-slate-900 border border-slate-800 p-6 lg:p-8 flex flex-col min-h-0">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+        <section className="rounded-3xl bg-white border border-slate-200 p-6 lg:p-8 flex flex-col min-h-0 shadow-lg">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center">
-                <Clock className="w-6 h-6 text-amber-400" />
+              <div className="w-11 h-11 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center">
+                <Clock className="w-6 h-6 text-amber-600" />
               </div>
               <div>
-                <h2 className="text-2xl font-extrabold text-amber-300">Sedang Disiapkan</h2>
-                <p className="text-xs text-slate-400">Pesanan sedang diproses di dapur</p>
+                <h2 className="text-2xl font-extrabold text-amber-700">Sedang Disiapkan</h2>
+                <p className="text-xs text-slate-500">Pesanan sedang diproses di dapur</p>
               </div>
             </div>
-            <span className="px-4 py-1.5 rounded-full bg-amber-500/15 text-amber-300 font-bold text-lg tabular-nums">
+            <span className="px-4 py-1.5 rounded-full bg-amber-100 text-amber-800 font-bold text-lg tabular-nums">
               {preparing.length}
             </span>
           </div>
 
           {preparing.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 text-center py-12">
-              <Clock className="w-12 h-12 mb-3 opacity-30" />
-              <p className="text-lg font-semibold">Tidak ada pesanan yang sedang dimasak</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-center py-12">
+              <Clock className="w-12 h-12 mb-3 opacity-40" />
+              <p className="text-lg font-semibold text-slate-500">Tidak ada pesanan yang sedang dimasak</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 overflow-y-auto pr-1">
               {preparing.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-slate-950 border border-slate-800 p-5 flex flex-col items-center justify-center text-center"
+                  className="rounded-2xl bg-amber-50/70 border border-amber-200 p-5 flex flex-col items-center justify-center text-center"
                 >
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
                     {item.order_type || 'Dine In'}
                   </span>
-                  <div className="text-4xl font-black text-amber-300 tabular-nums">
+                  <div className="text-4xl font-black text-amber-700 tabular-nums">
                     #{item.queue_number}
                   </div>
-                  <div className="text-sm font-medium text-slate-200 truncate w-full mt-2">
+                  <div className="text-sm font-semibold text-slate-800 truncate w-full mt-2">
                     {item.customer_label}
                   </div>
                 </div>
@@ -256,41 +256,41 @@ export default function QueueBoard() {
         </section>
 
         {/* Ready Column */}
-        <section className="rounded-3xl bg-gradient-to-br from-emerald-950/70 via-slate-900 to-slate-900 border-2 border-emerald-500/40 p-6 lg:p-8 flex flex-col min-h-0">
-          <div className="flex items-center justify-between border-b border-emerald-500/20 pb-4 mb-6">
+        <section className="rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-white border-2 border-emerald-400 p-6 lg:p-8 flex flex-col min-h-0 shadow-lg">
+          <div className="flex items-center justify-between border-b border-emerald-200 pb-4 mb-6">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
-                <BellRing className="w-6 h-6 text-emerald-400 animate-pulse" />
+              <div className="w-11 h-11 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center">
+                <BellRing className="w-6 h-6 text-emerald-600 animate-pulse" />
               </div>
               <div>
-                <h2 className="text-2xl font-extrabold text-emerald-300">Siap Diambil</h2>
-                <p className="text-xs text-emerald-200/70">Silakan menuju konter pengambilan</p>
+                <h2 className="text-2xl font-extrabold text-emerald-800">Siap Diambil</h2>
+                <p className="text-xs text-emerald-700">Silakan menuju konter pengambilan</p>
               </div>
             </div>
-            <span className="px-4 py-1.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-lg tabular-nums">
+            <span className="px-4 py-1.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-lg tabular-nums">
               {ready.length}
             </span>
           </div>
 
           {ready.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-slate-500 text-center py-12">
-              <CheckCircle2 className="w-12 h-12 mb-3 opacity-30" />
-              <p className="text-lg font-semibold">Belum ada pesanan yang siap diambil</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-slate-400 text-center py-12">
+              <CheckCircle2 className="w-12 h-12 mb-3 opacity-40" />
+              <p className="text-lg font-semibold text-slate-500">Belum ada pesanan yang siap diambil</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 overflow-y-auto pr-1">
               {ready.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-2xl bg-emerald-500/15 border-2 border-emerald-400/50 p-6 flex flex-col items-center justify-center text-center shadow-lg shadow-emerald-950/50"
+                  className="rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-6 flex flex-col items-center justify-center text-center shadow-md"
                 >
-                  <span className="text-xs font-bold uppercase tracking-widest text-emerald-300 mb-1">
+                  <span className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-1">
                     Siap Diambil
                   </span>
-                  <div className="text-5xl font-black text-white tabular-nums">
+                  <div className="text-5xl font-black text-emerald-800 tabular-nums">
                     #{item.queue_number}
                   </div>
-                  <div className="text-base font-bold text-emerald-200 truncate w-full mt-2">
+                  <div className="text-base font-bold text-slate-900 truncate w-full mt-2">
                     {item.customer_label}
                   </div>
                 </div>
