@@ -47,6 +47,13 @@ npm run backup:db
 
 The host must have `mysqldump` installed and `DB_BACKUP_DIR` writable.
 
+## Sales prediction
+
+The Random Forest + XGBoost prediction needs Python 3.10+ on the host. Install it once per release as
+described in `ml/README.md`, or keep one virtual environment outside the release tree and set
+`PREDICTION_PYTHON` to its interpreter. Without Python the rest of the app keeps working and the
+prediction page shows an installation message. Migration `010_sales_prediction.sql` adds its tables.
+
 ## Storage and realtime
 
 Payment proofs are stored OUTSIDE the project root, because the project root itself is served as

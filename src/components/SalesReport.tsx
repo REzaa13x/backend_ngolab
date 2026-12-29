@@ -34,6 +34,7 @@ import { buildDailyReport, buildSalesAxisScale, formatRupiah, reportDateInJakart
 import { matchesReportPeriod, reportPeriodLabel } from '../lib/salesReportPeriod';
 import { appendDailySummaryToPdf } from '../lib/salesReportPdf';
 import { PaymentProofPreview } from './PaymentProofPreview';
+import SalesPrediction from './SalesPrediction';
 import { motion, AnimatePresence } from 'motion/react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -598,6 +599,8 @@ export default function SalesReport() {
           </div>
         </div>
       </div>
+
+      <SalesPrediction />
 
       {/* Kwitansi Modal */}
       <AnimatePresence>

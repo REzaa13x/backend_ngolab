@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import { db } from '../db/db.js';
 import { detectMediaFile } from '../lib/mediaFile.js';
 import { requireRoles } from '../middleware/authSession.js';
+import { broadcastVisibleSql } from '../lib/productBroadcast.js';
 
 const router = Router();
 router.use(requireRoles('Super Admin'));
@@ -35,7 +36,7 @@ function toLegacyPromotion(row: any) {
 
 router.get('/', async (_req: Request, res: Response) => {
   try {
-    const [rows]: any = await db.query('SELECT * FROM media_files WHERE is_active = 1 ORDER BY created_at DESC');
+    const [rows]: any = await db.query(`SELECT * FROM media_files WHERE is_active = 1 AND ${broadcastVisibleSql('media_files')} ORDER BY created_at DESC`);
     res.json(rows.map(toLegacyPromotion));
   } catch (err: any) {
     res.status(500).json({ message: 'Gagal mengambil promosi', error: err.message });

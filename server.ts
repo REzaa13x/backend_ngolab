@@ -23,6 +23,7 @@ import settingsRouter from './src/routes/settings.js';
 import leaderboardRouter from './src/routes/leaderboard.js';
 import crowdfundingRouter from './src/routes/crowdfunding.js';
 import analyticsRouter from './src/routes/analytics.js';
+import predictionsRouter, { runDailyPrediction } from './src/routes/predictions.js';
 import ingredientsRouter from './src/routes/ingredients.js';
 import catalogRouter from './src/routes/catalog.js';
 import kioskRouter from './src/routes/kiosk.js';
@@ -215,6 +216,10 @@ async function startServer() {
   const preorderTimer = setInterval(releaseDuePreorders, 30_000);
   preorderTimer.unref();
 
+  // Prediksi penjualan dihitung sekali sehari; admin tetap yang memutuskan produk mana yang disiarkan.
+  const predictionTimer = setInterval(runDailyPrediction, 30 * 60_000);
+  predictionTimer.unref();
+
   // API routes. Routers with specific endpoints are mounted before generic routers.
   app.use('/api/integrations/dapurops', createDapuropsIntegration({ key: () => process.env.DAPUROPS_INTEGRATION_KEY || '', query: (sql, params) => integrationDb.query(sql, params), verify: verifyPassword }));
   app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'backend_ngolab', environment: process.env.NODE_ENV || 'development' }));
@@ -265,6 +270,7 @@ async function startServer() {
   app.use('/api/leaderboard', leaderboardRouter);
   app.use('/api/patungan-rooms', crowdfundingRouter);
   app.use('/api/digital-board', digitalBoardRouter);
+  app.use('/api/predictions', predictionsRouter);
   app.use('/api/promotions', promotionsRouter);
   app.use('/api/preorders', preordersRouter);
   app.use('/api/api-keys', apiKeysRouter);
@@ -287,7 +293,7 @@ async function startServer() {
   // Direktori internal tidak boleh dilayani. Dibandingkan pada path TERNORMALISASI, karena denylist
   // ber-prefix mentah dapat dilewati bentuk terkode ('/dist%2F...', '//dist/...') yang kemudian
   // didekode oleh static di belakangnya.
-  const DENIED_PREFIXES = ['/storage', '/dist', '/migrations', '/backups', '/releases', '/scripts'];
+  const DENIED_PREFIXES = ['/storage', '/dist', '/migrations', '/backups', '/releases', '/scripts', '/ml'];
   app.use((req, res, next) => {
     const normalized = normalizeRequestPath(req.url);
     if (normalized === null) return res.status(404).json({ message: 'Berkas tidak ditemukan.' });
