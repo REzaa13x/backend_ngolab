@@ -610,10 +610,10 @@ export default function ManualOrder() {
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-slate-50/50 dark:bg-[#020617] -m-8 animate-in fade-in duration-300">
+    <div className="h-full min-h-0 flex flex-col bg-slate-50/50 dark:bg-[#121315] -m-4 sm:-m-8 md:-mt-2 animate-in fade-in duration-300">
       <div className="min-h-16 shrink-0 bg-white dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 px-5 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-brand text-ink flex items-center justify-center shrink-0">
             <ReceiptText size={18} />
           </div>
           <div className="min-w-0">
@@ -623,9 +623,9 @@ export default function ManualOrder() {
                 type="button"
                 onClick={() => handleModeChange('regular')}
                 className={cn(
-                  'px-2.5 py-1 rounded text-[10px] font-bold',
+                  'px-2.5 py-1 rounded text-[11px] font-bold',
                   orderMode === 'regular'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-brand text-ink'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                 )}
               >
@@ -635,9 +635,9 @@ export default function ManualOrder() {
                 type="button"
                 onClick={() => handleModeChange('preorder')}
                 className={cn(
-                  'px-2.5 py-1 rounded text-[10px] font-bold',
+                  'px-2.5 py-1 rounded text-[11px] font-bold',
                   orderMode === 'preorder'
-                    ? 'bg-primary text-primary-foreground'
+                    ? 'bg-brand text-ink'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
                 )}
               >
@@ -727,7 +727,7 @@ export default function ManualOrder() {
                   className={cn(
                     'h-8 px-3.5 rounded-md whitespace-nowrap text-xs font-medium border transition-colors',
                     selectedCategory === category
-                      ? 'bg-primary border-primary text-primary-foreground'
+                      ? 'bg-brand border-primary text-ink'
                       : 'bg-white border-slate-200 text-slate-600 hover:border-primary/50 hover:text-primary'
                   )}
                 >
@@ -740,7 +740,7 @@ export default function ManualOrder() {
           <div className="px-5 pt-3 xl:hidden">
             <a
               href="#manual-order-checkout"
-              className="flex items-center justify-between gap-3 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
+              className="flex items-center justify-between gap-3 rounded-lg bg-brand px-4 py-3 text-sm font-semibold text-ink"
             >
               <span>Lihat pesanan &amp; pembayaran</span>
               <span>Rp {manualOrderTotal.toLocaleString()}</span>
@@ -785,16 +785,16 @@ export default function ManualOrder() {
                           />
                         )}
                         {cartItem && (
-                          <span className="absolute top-2 right-2 min-w-7 h-7 px-2 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center shadow-sm">
+                          <span className="absolute top-2 right-2 min-w-7 h-7 px-2 rounded-full bg-brand text-ink text-xs font-bold flex items-center justify-center shadow-sm">
                             {cartItem.quantity}
                           </span>
                         )}
                       </div>
                       <div className="p-3">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-[10px] uppercase tracking-wide text-slate-400 truncate">{item.category || 'Menu'}</p>
+                          <p className="text-[11px] text-slate-400 truncate">{item.category || 'Menu'}</p>
                           {item.preorder && (
-                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
+                            <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">
                               PO · sisa {item.stock}
                             </span>
                           )}
@@ -969,11 +969,11 @@ export default function ManualOrder() {
                           >
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-800 truncate">{m.nama}</p>
-                              <p className="text-[10px] text-slate-500 font-mono truncate">
+                              <p className="text-[11px] text-slate-500 font-mono truncate">
                                 {m.member_code} · {maskPhone(m.phone)}
                               </p>
                             </div>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
                               {m.current_points.toLocaleString('id-ID')} pts
                             </span>
                           </button>
@@ -983,12 +983,12 @@ export default function ManualOrder() {
                   </>
                 ) : (
                   /* Kartu Konfirmasi Member */
-                  <div className="rounded-xl border border-orange-200 bg-gradient-to-br from-orange-50/80 to-amber-50/50 p-3 space-y-2">
+                  <div className="rounded-xl border border-orange-200 bg-indigo-50 p-3 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold text-slate-900 truncate">{selectedMember.nama}</span>
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-slate-700 border border-orange-200">
+                          <span className="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white text-slate-700 border border-orange-200">
                             {selectedMember.member_code}
                           </span>
                         </div>
@@ -1012,19 +1012,19 @@ export default function ManualOrder() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-white">
                         <Crown size={11} /> {selectedMember.tier_name} ({selectedMember.multiplier}x)
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-slate-800 border border-slate-200">
                         <Coins size={11} className="text-amber-500" /> {selectedMember.current_points.toLocaleString('id-ID')} pts
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white text-orange-700 border border-orange-200">
                         <Ticket size={11} /> {selectedMember.active_vouchers_count} Voucher
                       </span>
                     </div>
 
                     {selectedMember.email_verified === false && (
-                      <p className="text-[10px] text-amber-800 bg-amber-100/80 rounded-md px-2 py-1 flex items-center gap-1">
+                      <p className="text-[11px] text-amber-800 bg-amber-100/80 rounded-md px-2 py-1 flex items-center gap-1">
                         <AlertCircle size={12} className="shrink-0" />
                         Email belum terverifikasi (poin transaksi tetap masuk, redeem voucher terkunci).
                       </p>
@@ -1083,7 +1083,7 @@ export default function ManualOrder() {
                         type="button"
                         disabled={voucherLoading || !voucherCodeInput.trim()}
                         onClick={() => validateVoucherCode(voucherCodeInput)}
-                        className="h-9 px-3 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-40"
+                        className="h-9 px-3 rounded-lg bg-graphite text-white text-xs font-semibold hover:bg-graphite-dark disabled:opacity-40"
                       >
                         {voucherLoading ? '...' : 'Pakai'}
                       </button>
@@ -1092,7 +1092,7 @@ export default function ManualOrder() {
                     {/* Daftar voucher aktif member (dengan konfirmasi 4 digit akhir kode) */}
                     {selectedMember && memberActiveVouchers.length > 0 && !appliedVoucher && (
                       <div className="space-y-1.5">
-                        <p className="text-[10px] font-semibold text-slate-500">Voucher aktif milik {selectedMember.nama}:</p>
+                        <p className="text-[11px] font-semibold text-slate-500">Voucher aktif milik {selectedMember.nama}:</p>
                         <div className="max-h-28 overflow-y-auto space-y-1">
                           {memberActiveVouchers.map((v) => (
                             <button
@@ -1111,7 +1111,7 @@ export default function ManualOrder() {
                               )}
                             >
                               <span className="font-semibold text-slate-800 truncate">{v.title}</span>
-                              <span className="font-mono text-[10px] text-slate-500 shrink-0">
+                              <span className="font-mono text-[11px] text-slate-500 shrink-0">
                                 {v.code.slice(0, -4)}••••
                               </span>
                             </button>
@@ -1157,10 +1157,10 @@ export default function ManualOrder() {
                           <span className="text-xs font-bold flex items-center gap-1">
                             <Gift size={13} /> {appliedVoucher.title}
                           </span>
-                          <span className="text-[10px] font-mono font-bold">{appliedVoucher.code}</span>
+                          <span className="text-[11px] font-mono font-bold">{appliedVoucher.code}</span>
                         </div>
                         {appliedVoucher.is_free_item ? (
-                          <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                          <span className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white">
                             FREE ITEM: {appliedVoucher.free_item_name || appliedVoucher.title}
                           </span>
                         ) : (
@@ -1386,7 +1386,7 @@ export default function ManualOrder() {
                 (orderMode === 'preorder' && !selectedCampaignId)
               }
               onClick={submitManualOrder}
-              className="w-full h-12 bg-primary text-primary-foreground rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-full h-12 bg-brand text-ink rounded-lg text-sm font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {manualSubmitting ? <RefreshCw size={18} className="animate-spin" /> : <Check size={18} />}
               {manualSubmitting ? 'Menyimpan pesanan...' : 'Konfirmasi Pesanan'}
@@ -1496,7 +1496,7 @@ export default function ManualOrder() {
                 <button
                   type="submit"
                   disabled={quickRegLoading}
-                  className="h-10 px-5 rounded-lg bg-orange-500 text-white text-xs font-bold hover:bg-orange-600 disabled:opacity-40"
+                  className="h-10 px-5 rounded-lg bg-brand text-ink text-xs font-bold hover:bg-indigo-400 disabled:opacity-40"
                 >
                   {quickRegLoading ? 'Mendaftarkan...' : 'Simpan & Pilih Member'}
                 </button>

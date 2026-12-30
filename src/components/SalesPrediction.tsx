@@ -72,17 +72,17 @@ export default function SalesPrediction() {
   const outlets = [...new Set<string>((data?.produk ?? []).map(product => product.outlet))].sort();
 
   return (
-    <section className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-6 md:p-8 space-y-6" aria-labelledby="judul-prediksi">
+    <section className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 md:p-8 space-y-6" aria-labelledby="judul-prediksi">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 shrink-0 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><BrainCircuit size={22} /></div>
           <div>
-            <h3 id="judul-prediksi" className="text-lg font-black text-slate-900">Prediksi Penjualan 7 Hari</h3>
+            <h3 id="judul-prediksi" className="text-lg font-bold text-slate-900">Prediksi Penjualan 7 Hari</h3>
             <p className="text-sm text-slate-500">Random Forest dan XGBoost, dihitung dari transaksi lunas</p>
           </div>
         </div>
         <button type="button" disabled={busy !== null} onClick={() => request('run', '/api/predictions/run', { method: 'POST' })}
-          className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 disabled:opacity-50">
+          className="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-brand text-ink text-sm font-bold hover:bg-indigo-400 disabled:opacity-50">
           <RefreshCw size={16} className={cn(busy === 'run' && 'animate-spin')} />
           {busy === 'run' ? 'Menghitung…' : 'Jalankan prediksi'}
         </button>
@@ -127,7 +127,7 @@ export default function SalesPrediction() {
           {data!.produk.length === 0 && <p className="text-sm text-slate-500">Belum ada menu dengan riwayat penjualan yang cukup.</p>}
           {outlets.map(outlet => (
             <div key={outlet} className="overflow-x-auto">
-              <h4 className="text-sm font-black text-slate-800 mb-2">{TENANTS[outlet] || outlet}</h4>
+              <h4 className="text-sm font-bold text-slate-800 mb-2">{TENANTS[outlet] || outlet}</h4>
               <table className="w-full min-w-[600px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-slate-500 border-b border-slate-100">
@@ -156,7 +156,7 @@ export default function SalesPrediction() {
                       <td className="py-3 px-2 text-right tabular-nums text-slate-600">{number(product.unit_7_hari_terakhir)}</td>
                       <td className="py-3 px-2 text-right tabular-nums text-slate-600">{number(product.random_forest)}</td>
                       <td className="py-3 px-2 text-right tabular-nums text-slate-600">{number(product.xgboost)}</td>
-                      <td className="py-3 px-2 text-right tabular-nums font-black text-indigo-700">{number(product.prediksi_unit)}</td>
+                      <td className="py-3 px-2 text-right tabular-nums font-bold text-indigo-700">{number(product.prediksi_unit)}</td>
                       <td className="py-3 pl-2 text-right whitespace-nowrap tabular-nums text-slate-600">{formatRupiah(product.prediksi_pendapatan)}</td>
                     </tr>
                   ))}

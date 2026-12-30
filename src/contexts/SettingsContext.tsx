@@ -24,7 +24,12 @@ interface SettingsContextType {
   loading: boolean;
   updateSettings: (newSettings: Partial<AppSettings>) => Promise<boolean>;
   refreshSettings: () => Promise<void>;
+  /** Tema yang sedang dipakai: pilihan perangkat ini, atau tema umum bila belum memilih. */
+  themeMode: 'light' | 'dark';
+  setThemeMode: (mode: 'light' | 'dark') => void;
 }
+
+const DEVICE_THEME_KEY = 'tangolab_theme_mode';
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
@@ -46,6 +51,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     kds_ready_sound_url: ''
   });
   const [loading, setLoading] = useState(true);
+  const [deviceTheme, setDeviceTheme] = useState(() => localStorage.getItem(DEVICE_THEME_KEY));
+  const themeMode: 'light' | 'dark' = (deviceTheme || settings.theme_mode) === 'dark' ? 'dark' : 'light';
+  const setThemeMode = (mode: 'light' | 'dark') => {
+    localStorage.setItem(DEVICE_THEME_KEY, mode);
+    setDeviceTheme(mode);
+  };
 
   const fetchSettings = async () => {
     try {
@@ -114,12 +125,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   // Sync global dark/light theme mode
   useEffect(() => {
-    if (settings.theme_mode === 'dark') {
+    if (themeMode === 'dark') {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
-  }, [settings.theme_mode]);
+  }, [themeMode]);
 
   const updateSettings = async (newSettings: Partial<AppSettings>): Promise<boolean> => {
     try {
@@ -129,6 +140,11 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify(newSettings)
       });
       if (res.ok) {
+        // Tema umum yang baru dipilih admin menggantikan pilihan perangkat ini.
+        if (newSettings.theme_mode && newSettings.theme_mode !== settings.theme_mode) {
+          localStorage.removeItem(DEVICE_THEME_KEY);
+          setDeviceTheme(null);
+        }
         setSettings(prev => ({ ...prev, ...newSettings }));
         return true;
       }
@@ -140,7 +156,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <SettingsContext.Provider value={{ settings, loading, updateSettings, refreshSettings: fetchSettings }}>
+    <SettingsContext.Provider value={{ settings, loading, updateSettings, refreshSettings: fetchSettings, themeMode, setThemeMode }}>
       {children}
     </SettingsContext.Provider>
   );

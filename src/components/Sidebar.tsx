@@ -26,10 +26,12 @@ import {
   X,
   Calculator,
   ExternalLink,
-  Ticket
+  Ticket,
+  UserCog
 } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { motion } from 'motion/react';
+import * as Tooltip from '@radix-ui/react-tooltip';
 
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
@@ -45,7 +47,7 @@ interface SidebarProps {
 
 export type UserRole = 'Super Admin' | 'Kasir' | 'Koki' | 'Support';
 
-const navItems = [
+export const navItems = [
   { id: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, section: 'Utama', roles: ['Super Admin', 'Kasir', 'Koki', 'Support'] },
   { id: 'orders', label: 'Verifikasi & Transaksi', icon: ShoppingBag, section: 'Utama', roles: ['Super Admin', 'Kasir'] },
   { id: 'manual-order', label: 'Pesanan Manual', icon: PhoneCall, section: 'Utama', roles: ['Super Admin', 'Kasir', 'Support'] },
@@ -68,8 +70,27 @@ const navItems = [
   { id: 'settings', label: 'Pengaturan Admin', icon: Settings, section: 'Sistem', roles: ['Super Admin'] },
 ];
 
+const COLLAPSED_KEY = 'tangolab_sidebar_collapsed';
+
+/** Label di samping ikon saat sidebar ringkas; dirender lewat portal agar tidak terpotong area gulir. */
+function NavTooltip({ label, enabled, children }: { label: string; enabled: boolean; children: React.ReactElement; key?: React.Key }) {
+  if (!enabled) return children;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side="right" sideOffset={14} className="z-50 rounded-lg bg-ink px-3 py-1.5 text-xs font-bold text-white shadow-lg">
+          {label}
+          <Tooltip.Arrow className="fill-ink" />
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
 export default function Sidebar({ activeTab, setActiveTab, mobileOpen, onCloseMobile }: SidebarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) !== 'false');
+  const compact = isCollapsed && !mobileOpen;
   const { user, activeRole, setActiveRole, logout } = useAuth();
   const { settings } = useSettings();
   const [stockAlertCount, setStockAlertCount] = useState(0);
@@ -115,53 +136,67 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, onCloseMo
     };
   }, []);
   
+  useEffect(() => {
+    localStorage.setItem(COLLAPSED_KEY, String(isCollapsed));
+  }, [isCollapsed]);
+
   const currentRole = activeRole || user?.role || 'Kasir';
 
   const filteredNavItems = navItems.filter(item => item.roles.includes(currentRole));
   const sections = Array.from(new Set(filteredNavItems.map(item => item.section)));
 
+  const navButtonClass = cn(
+    'w-full flex items-center gap-3 py-2.5 rounded-full transition-colors duration-200 group relative text-sm font-medium',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+    compact ? 'w-11 h-11 mx-auto justify-center px-0' : 'px-4'
+  );
+
   return (
+    <Tooltip.Provider delayDuration={150}>
     <aside
       id="main-navigation"
       aria-label="Navigasi utama"
-      className={cn('h-dvh bg-slate-50 dark:bg-[#0f172a] border-r border-slate-100 dark:border-slate-800 flex-col fixed inset-y-0 left-0 z-40 shadow-premium md:relative md:flex md:shrink-0 w-[260px]', mobileOpen ? 'flex' : 'hidden', isCollapsed ? 'md:w-20' : 'md:w-[260px]')}
+      className={cn('h-dvh glow-surface text-ink flex-col fixed inset-y-0 left-0 z-40 shadow-premium w-[272px] rounded-r-3xl md:relative md:flex md:shrink-0 md:h-[calc(100dvh-1.5rem)] md:my-3 md:ml-3 md:rounded-[2rem] md:transition-[width] md:duration-300', mobileOpen ? 'flex' : 'hidden', isCollapsed ? 'md:w-[72px]' : 'md:w-[260px]')}
     >
       {/* Logo Section */}
-      <div className="p-6 flex items-center gap-3 overflow-hidden border-b border-slate-100 dark:border-slate-800">
-        {settings.brand_logo_url ? (
-          <img 
-            src={settings.brand_logo_url} 
-            alt={settings.brand_name} 
-            className="w-10 h-10 rounded-xl object-cover shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-          />
-        ) : (
-          <img src="/geasture-x-ngolab.png" alt="Geasture X Ngolab" className="w-10 h-10 rounded-xl object-contain shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" />
-        )}
-        {(!isCollapsed || mobileOpen) && (
+      <div className={cn('pt-5 pb-4 flex items-center gap-3 overflow-hidden', compact ? 'justify-center px-0' : 'px-5')}>
+        <img
+          src={settings.brand_logo_url || '/ngolab-logo-on-orange.png'}
+          alt={settings.brand_logo_url ? settings.brand_name : 'Ngolab'}
+          className={cn('w-12 h-12 shrink-0', settings.brand_logo_url ? 'rounded-2xl bg-stone-50 object-cover' : 'object-contain')}
+        />
+        {!compact && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="font-bold text-sm tracking-tight whitespace-nowrap text-slate-900 dark:text-white flex flex-col min-w-0"
+            className="whitespace-nowrap flex flex-col min-w-0"
           >
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest font-extrabold truncate">
-              {settings.brand_name}
-            </span>
-            <span className="leading-none mt-0.5 text-slate-800 dark:text-slate-200 font-bold text-xs truncate">
-              {settings.brand_subtitle} <span className="text-orange-500 font-extrabold">Admin</span>
+            <span className="text-sm font-bold text-ink truncate">{settings.brand_name}</span>
+            <span className="text-xs text-ink/85 truncate">
+              {settings.brand_subtitle}{!/admin/i.test(settings.brand_subtitle) && <span className="font-bold"> Admin</span>}
             </span>
           </motion.div>
         )}
       </div>
 
-      <button type="button" onClick={onCloseMobile} aria-label="Tutup navigasi" className="absolute right-3 top-4 p-2 rounded-lg text-slate-500 hover:bg-slate-100 md:hidden"><X size={20} /></button>
+      <button type="button" onClick={onCloseMobile} aria-label="Tutup navigasi" className="absolute right-3 top-6 p-2 rounded-full text-ink hover:bg-white/25 md:hidden"><X size={20} /></button>
 
       {/* Role Switcher for Admin */}
-      {(!isCollapsed || mobileOpen) && user?.role === 'Super Admin' && (
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-2">
-            Tampilan Peran:
-          </label>
-          <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800/50 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-inner">
+      {user?.role === 'Super Admin' && (compact ? (
+        <NavTooltip label={`Tampilan peran: ${currentRole}`} enabled>
+          <button
+            type="button"
+            onClick={() => setIsCollapsed(false)}
+            aria-label={`Ganti tampilan peran, sekarang ${currentRole}`}
+            className="w-11 h-11 mx-auto mb-2 shrink-0 rounded-full flex items-center justify-center border border-ink/20 text-ink hover:bg-white/25 transition-colors"
+          >
+            <UserCog size={18} />
+          </button>
+        </NavTooltip>
+      ) : (
+        <div className="px-4 pb-3">
+          <p className="text-[11px] font-medium text-ink/85 mb-1.5 px-1">Tampilan peran</p>
+          <div className="flex gap-1 p-1 bg-ink/10 rounded-full">
             {(['Super Admin', 'Kasir', 'Koki', 'Support'] as UserRole[]).map(r => (
               <button
                 key={r}
@@ -175,10 +210,8 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, onCloseMo
                   else if (r === 'Support') setActiveTab('manual-order');
                 }}
                 className={cn(
-                  'flex-1 text-[11px] font-bold py-2 px-1 rounded-lg transition-all',
-                  currentRole === r
-                    ? 'bg-white dark:bg-slate-700 text-orange-500 dark:text-orange-400 shadow-sm border border-slate-200 dark:border-slate-600'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-700/50'
+                  'flex-1 text-[11px] font-bold py-2 px-1 rounded-full transition-colors',
+                  currentRole === r ? 'bg-stone-50 text-ink' : 'text-ink hover:bg-white/25'
                 )}
               >
                 {r === 'Super Admin' ? 'Admin' : r}
@@ -186,129 +219,105 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, onCloseMo
             ))}
           </div>
         </div>
-      )}
+      ))}
 
       {/* Navigation */}
-      <nav aria-label="Menu" className="flex-1 overflow-y-auto py-6 space-y-8 custom-scrollbar">
-        {sections.map(section => (
-          <div key={section} className="space-y-2">
-            {(!isCollapsed || mobileOpen) && (
-              <h3 className="px-6 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-                {section}
-              </h3>
+      <motion.nav layoutScroll aria-label="Menu" className={cn('flex-1 min-h-0 overflow-y-auto overflow-x-hidden py-2 sidebar-scroll', compact ? 'space-y-2' : 'space-y-5')}>
+        {sections.map((section, sectionIndex) => (
+          <div key={section} className="space-y-1">
+            {!compact ? (
+              <h3 className="px-7 pb-1 text-[11px] font-medium text-ink/85">{section}</h3>
+            ) : sectionIndex > 0 && (
+              <div className="w-6 mx-auto mb-2 border-t border-ink/20" />
             )}
             <div className="px-3 space-y-1">
               {filteredNavItems
                 .filter(item => item.section === section)
-                .map(item => (
-                  <button
-                    key={item.id}
-                    onClick={() => { setActiveTab(item.id); onCloseMobile(); }}
-                    title={item.label}
-                    aria-label={item.label}
-                    aria-current={activeTab === item.id ? 'page' : undefined}
-                    className={cn(
-                      "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative text-sm font-medium",
-                      activeTab === item.id 
-                        ? "bg-orange-500 text-white font-bold shadow-md" 
-                        : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                    )}
-                  >
-                    <item.icon className={cn(
-                      "w-4.5 h-4.5 shrink-0 transition-colors", 
-                      activeTab === item.id 
-                        ? "text-white" 
-                        : "text-slate-500 dark:text-slate-400 group-hover:text-slate-800 dark:group-hover:text-white"
-                    )} />
-                    {(!isCollapsed || mobileOpen) && (
-                      <span className="whitespace-nowrap">{item.label}</span>
-                    )}
-                    {item.id === 'kds' && kdsPendingCount > 0 && (
-                      <span className={cn(
-                        'ml-auto min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse',
-                        activeTab === item.id && 'bg-white text-rose-600',
-                        isCollapsed && !mobileOpen && 'absolute -top-1 -right-1'
-                      )}>{kdsPendingCount > 99 ? '99+' : kdsPendingCount}</span>
-                    )}
-                    {item.id === 'stock' && stockAlertCount > 0 && (
-                      <span className={cn(
-                        'ml-auto min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center',
-                        activeTab === item.id && 'bg-white text-rose-600',
-                        isCollapsed && !mobileOpen && 'absolute -top-1 -right-1'
-                      )}>{stockAlertCount > 99 ? '99+' : stockAlertCount}</span>
-                    )}
-                    {activeTab === item.id && (
-                      <motion.div
-                        layoutId="active-pill"
-                        className="absolute right-0 w-1.5 h-6 bg-white rounded-l-full"
-                      />
-                    )}
-                  </button>
-                ))}
+                .map(item => {
+                  const active = activeTab === item.id;
+                  const badge = item.id === 'kds' ? kdsPendingCount : item.id === 'stock' ? stockAlertCount : 0;
+                  return (
+                    <NavTooltip key={item.id} label={item.label} enabled={compact}>
+                      <button
+                        onClick={() => { setActiveTab(item.id); onCloseMobile(); }}
+                        aria-label={item.label}
+                        aria-current={activeTab === item.id ? 'page' : undefined}
+                        className={cn(navButtonClass, active ? 'text-slate-900 font-bold' : 'text-ink hover:bg-white/25')}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="active-pill"
+                            transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                            className={compact ? 'nav-glow absolute inset-0 rounded-full' : 'nav-notch'}
+                          />
+                        )}
+                        <span className={cn('relative w-8 h-8 -my-1.5 -ml-2 shrink-0 rounded-full flex items-center justify-center', compact && 'm-0', active && (compact ? 'text-indigo-600' : 'nav-glow-icon text-ink'))}>
+                          <item.icon className="w-[18px] h-[18px]" />
+                        </span>
+                        {!compact && <span className="relative whitespace-nowrap">{item.label}</span>}
+                        {badge > 0 && (
+                          <span className={cn(
+                            'min-w-5 h-5 px-1 rounded-full bg-stone-50 text-ink text-[11px] font-bold flex items-center justify-center',
+                            item.id === 'kds' && 'animate-pulse',
+                            compact ? 'absolute -top-1 -right-1' : 'relative ml-auto'
+                          )}>{badge > 99 ? '99+' : badge}</span>
+                        )}
+                      </button>
+                    </NavTooltip>
+                  );
+                })}
             </div>
           </div>
         ))}
         {/* Ekosistem Ngolab Integration */}
-        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          {!isCollapsed && (
-            <h3 className="px-6 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400">
-              Ekosistem Terintegrasi
-            </h3>
+        <div className="space-y-1">
+          {!compact ? (
+            <h3 className="px-7 pb-1 text-[11px] font-medium text-ink/85">Ekosistem terintegrasi</h3>
+          ) : (
+            <div className="w-6 mx-auto mb-2 border-t border-ink/20" />
           )}
-          <div className="px-3 space-y-1">
-            <a
-              href="https://hpp.ngolab.online"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative text-sm font-medium",
-                "text-slate-600 dark:text-slate-400 hover:bg-orange-500 hover:text-white dark:hover:bg-orange-500 dark:hover:text-white"
-              )}
-              title="Kalkulator HPP & Finansial"
-            >
-              <Calculator className="w-4.5 h-4.5 shrink-0 text-orange-500 group-hover:text-white transition-colors" />
-              {(!isCollapsed || mobileOpen) && (
-                <div className="flex-1 flex items-center justify-between min-w-0">
-                  <span className="truncate">Kalkulator HPP</span>
-                  <ExternalLink className="w-3.5 h-3.5 opacity-60 ml-1 shrink-0" />
-                </div>
-              )}
-            </a>
+          <div className="px-3">
+            <NavTooltip label="Kalkulator HPP & Finansial" enabled={compact}>
+              <a
+                href="https://hpp.ngolab.online"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Kalkulator HPP & Finansial (buka tab baru)"
+                className={cn(navButtonClass, 'text-ink hover:bg-white/25')}
+              >
+                <Calculator className="w-[18px] h-[18px] shrink-0" />
+                {!compact && (
+                  <span className="flex-1 flex items-center justify-between min-w-0">
+                    <span className="truncate">Kalkulator HPP</span>
+                    <ExternalLink className="w-3.5 h-3.5 opacity-60 ml-1 shrink-0" />
+                  </span>
+                )}
+              </a>
+            </NavTooltip>
           </div>
         </div>
-      </nav>
+      </motion.nav>
 
       {/* Footer / Profile */}
-      <div className="p-4 border-t border-slate-100 dark:border-slate-800">
-        <div className={cn("flex items-center gap-3 p-2 rounded-xl bg-slate-50 dark:bg-[#0f172a] mb-2 border border-slate-100 dark:border-slate-800", isCollapsed ? "justify-center" : "")}>
-          <div className="relative shrink-0">
-            <div className="w-9 h-9 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden flex items-center justify-center font-bold text-xs text-orange-500 uppercase shadow-sm">
-              {(user?.name || 'User').substring(0, 2)}
-            </div>
-            <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-white dark:border-slate-800" />
-          </div>
-          {(!isCollapsed || mobileOpen) && (
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{user?.name}</p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
-                {currentRole === 'Super Admin' ? 'Admin' : currentRole}
-              </p>
-            </div>
-          )}
+      <div className={cn('p-3 flex items-center gap-2 border-t border-ink/20', compact && 'flex-col')}>
+        <div className="w-10 h-10 shrink-0 rounded-full bg-brand-blue flex items-center justify-center font-bold text-xs text-white uppercase">
+          {(user?.name || 'User').substring(0, 2)}
         </div>
-        
-        <button 
-          onClick={logout}
-          className={cn(
-            "w-full flex items-center justify-center gap-2 p-2 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-600 transition-colors",
-            isCollapsed ? "px-0" : ""
-          )}
-          title="Keluar"
-          aria-label="Keluar"
-        >
-          <LogOut size={16} />
-          {(!isCollapsed || mobileOpen) && <span className="text-xs font-bold">Keluar</span>}
-        </button>
+        {!compact && (
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-ink truncate">{user?.name}</p>
+            <p className="text-[11px] text-ink/85">{currentRole === 'Super Admin' ? 'Admin' : currentRole}</p>
+          </div>
+        )}
+        <NavTooltip label="Keluar" enabled={compact}>
+          <button
+            onClick={logout}
+            className="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-ink hover:bg-ink hover:text-white transition-colors"
+            aria-label="Keluar"
+          >
+            <LogOut size={17} />
+          </button>
+        </NavTooltip>
       </div>
 
       {/* Collapse Toggle */}
@@ -316,10 +325,11 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, onCloseMo
         onClick={() => setIsCollapsed(!isCollapsed)}
         aria-label={isCollapsed ? 'Perluas navigasi' : 'Ringkas navigasi'}
         aria-expanded={!isCollapsed}
-        className="hidden md:flex absolute -right-3 top-20 w-6 h-6 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full items-center justify-center text-slate-500 dark:text-slate-400 hover:text-orange-500 dark:hover:text-orange-400 transition-colors z-30 shadow-premium"
+        className={cn('hidden md:flex absolute -right-3 w-6 h-6 bg-white dark:bg-slate-800 border border-slate-200 rounded-full items-center justify-center text-slate-600 hover:text-indigo-600 transition-colors z-30 shadow-premium', isCollapsed ? 'top-[4.25rem]' : 'top-8')}
       >
         {isCollapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
       </button>
     </aside>
+    </Tooltip.Provider>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import PageHeading from './PageHeading';
 import {
   Upload,
   Image as ImageIcon,
@@ -127,7 +128,7 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
       <form onSubmit={handleUpload} className="space-y-4">
         {/* Title */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">Judul Konten</label>
+          <label className="text-[11px] font-bold text-slate-400 px-1">Judul Konten</label>
           <input
             type="text"
             value={title}
@@ -139,7 +140,7 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
 
         {/* Duration */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">
+          <label className="text-[11px] font-bold text-slate-400 px-1">
             Durasi Tampil (Detik)
           </label>
           <div className="relative">
@@ -157,7 +158,7 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
 
         {/* File Drop Zone */}
         <div className="space-y-1.5">
-          <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest px-1">
+          <label className="text-[11px] font-bold text-slate-400 px-1">
             File (Gambar / Video)
           </label>
           <div
@@ -189,12 +190,12 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
             {selectedFile ? (
               <div className="text-center">
                 <p className="text-xs font-bold text-indigo-700 truncate max-w-[160px]">{selectedFile.name}</p>
-                <p className="text-[10px] text-indigo-500 mt-0.5">{formatBytes(selectedFile.size)}</p>
+                <p className="text-[11px] text-indigo-500 mt-0.5">{formatBytes(selectedFile.size)}</p>
               </div>
             ) : (
               <div className="text-center">
                 <p className="text-xs font-bold text-slate-500">Klik atau seret file ke sini</p>
-                <p className="text-[10px] text-slate-400 mt-0.5">JPG, PNG, WebP, MP4, WebM — Maks 100MB</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">JPG, PNG, WebP, MP4, WebM — Maks 100MB</p>
               </div>
             )}
           </div>
@@ -221,7 +222,7 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
         <button
           type="submit"
           disabled={!selectedFile || isUploading}
-          className="w-full py-3.5 bg-indigo-600 text-white rounded-xl text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 dark:shadow-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full py-3.5 bg-brand text-ink rounded-xl text-sm font-bold hover:bg-indigo-400 transition-all dark:shadow-none disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isUploading
             ? <><Loader2 className="animate-spin" size={16} /> Mengupload ke Database...</>
@@ -231,7 +232,7 @@ function UploadForm({ onSuccess }: { onSuccess: () => void }) {
 
       <div className="mt-4 p-3 bg-amber-50 rounded-xl border border-amber-100 flex gap-2 items-start">
         <AlertCircle size={13} className="text-amber-500 shrink-0 mt-0.5" />
-        <p className="text-[10px] font-semibold text-amber-700 leading-relaxed">
+        <p className="text-[11px] font-semibold text-amber-700 leading-relaxed">
           File disimpan di <code className="bg-amber-100 px-1 rounded">public/uploads/digital-board/</code> dan
           data tercatat di tabel <code className="bg-amber-100 px-1 rounded">media_files</code> MySQL.
         </p>
@@ -292,7 +293,7 @@ function MediaCard({ media, onDelete, onPreview, onToggle }: {
           <Eye size={14} className="text-white" />
         </div>
         {isVideo && (
-          <div className="absolute top-1 right-1 bg-rose-500 text-white text-[8px] font-bold px-1 rounded">VIDEO</div>
+          <div className="absolute top-1 right-1 bg-rose-500 text-white text-[11px] font-bold px-1 rounded">VIDEO</div>
         )}
       </div>
 
@@ -304,7 +305,7 @@ function MediaCard({ media, onDelete, onPreview, onToggle }: {
           </h4>
           {/* Status badge */}
           <span className={cn(
-            'shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border',
+            'shrink-0 text-[11px] font-semibold capitalize px-2 py-0.5 rounded-full border',
             isActive
               ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
               : 'bg-slate-100 text-slate-400 border-slate-200'
@@ -313,20 +314,20 @@ function MediaCard({ media, onDelete, onPreview, onToggle }: {
           </span>
         </div>
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
             <Clock size={10} /> {media.duration}s
           </span>
-          <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+          <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-400">
             <HardDrive size={10} /> {formatBytes(media.file_size)}
           </span>
           <span className={cn(
-            'text-[10px] font-bold px-2 py-0.5 rounded-md uppercase',
+            'text-[11px] font-bold px-2 py-0.5 rounded-md capitalize',
             isVideo ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-600'
           )}>
             {isVideo ? 'Video' : 'Gambar'}
           </span>
         </div>
-        <p className="text-[10px] text-slate-400 mt-1">
+        <p className="text-[11px] text-slate-400 mt-1">
           {formatDate(media.created_at)} · {media.uploaded_by}
         </p>
       </div>
@@ -338,7 +339,7 @@ function MediaCard({ media, onDelete, onPreview, onToggle }: {
           onClick={() => onToggle(media.id)}
           title={isActive ? 'Nonaktifkan konten ini' : 'Aktifkan konten ini'}
           className={cn(
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[10px] font-bold border transition-all',
+            'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all',
             isActive
               ? 'bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100'
               : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200 hover:text-slate-600'
@@ -446,12 +447,12 @@ function SignagePreviewModal({ mediaList, startIndex = 0, onClose }: {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-rose-500 rounded-full animate-pulse" />
-            <span className="text-white/70 text-[10px] font-bold uppercase tracking-widest">
+            <span className="text-white/70 text-[11px] font-bold capitalize">
               Pratinjau Papan Digital — LIVE
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="text-white/50 text-[10px] font-semibold">
+            <span className="text-white/50 text-[11px] font-semibold">
               {currentIndex + 1} / {mediaList.length}
             </span>
             <button
@@ -514,7 +515,7 @@ function SignagePreviewModal({ mediaList, startIndex = 0, onClose }: {
               {/* Badge tipe */}
               <div className="mb-3">
                 <span className={cn(
-                  'text-[10px] font-bold uppercase tracking-[0.2em] px-3 py-1 rounded-full',
+                  'text-[11px] font-bold capitalize px-3 py-1 rounded-full',
                   current.file_type === 'video'
                     ? 'bg-rose-500/80 text-white'
                     : 'bg-indigo-500/80 text-white'
@@ -524,7 +525,7 @@ function SignagePreviewModal({ mediaList, startIndex = 0, onClose }: {
               </div>
 
               {/* Judul Utama */}
-              <h2 className="text-4xl md:text-5xl font-black text-white tracking-tight leading-tight drop-shadow-2xl">
+              <h2 className="text-4xl md:text-5xl font-bold text-white tracking-tight leading-tight drop-shadow-2xl">
                 {current.title}
               </h2>
 
@@ -595,7 +596,7 @@ function StatsBar({ mediaList }: { mediaList: MediaFile[] }) {
           <div className={cn('p-2 rounded-xl', stat.color)}>{stat.icon}</div>
           <div>
             <p className="text-lg font-bold text-slate-900">{stat.value}</p>
-            <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{stat.label}</p>
+            <p className="text-[11px] font-semibold text-slate-400">{stat.label}</p>
           </div>
         </div>
       ))}
@@ -688,12 +689,7 @@ export default function PromotionManagement() {
     <div className="space-y-8 pb-20">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900">Manajer Papan Digital</h2>
-          <p className="text-sm text-slate-500 mt-1">
-            Upload & kelola konten promosi — tersimpan ke database MySQL <code className="bg-slate-100 text-indigo-600 px-1 py-0.5 rounded text-xs">media_files</code>
-          </p>
-        </div>
+        <PageHeading icon={Monitor} tone="blue" title="Manajer Papan Digital" description="Upload dan kelola konten promosi untuk papan digital." />
         <div className="flex items-center gap-3">
           <button
             onClick={fetchMedia}
@@ -705,7 +701,7 @@ export default function PromotionManagement() {
           {mediaList.length > 0 && (
             <button
               onClick={() => openPreview(0)}
-              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 dark:shadow-none"
+              className="flex items-center gap-2 px-4 py-2 bg-brand text-ink rounded-xl text-xs font-bold hover:bg-indigo-400 transition-all dark:shadow-none"
             >
               <Eye size={13} />
               Pratinjau Layar
@@ -733,14 +729,14 @@ export default function PromotionManagement() {
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">Status Kiosk</p>
-                <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                <p className="text-[11px] font-semibold text-slate-400">
                   {isIdle ? `Idle — Signage Aktif (${idleTime}s)` : 'Aktif — Pengguna Terdeteksi'}
                 </p>
               </div>
             </div>
             <button
               onClick={resetIdle}
-              className="px-3 py-1.5 border border-slate-100 rounded-xl text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-all whitespace-nowrap"
+              className="px-3 py-1.5 border border-slate-100 rounded-xl text-[11px] font-bold text-slate-600 hover:bg-slate-50 transition-all whitespace-nowrap"
             >
               Simulasi User
             </button>
@@ -757,7 +753,7 @@ export default function PromotionManagement() {
                   <Monitor size={16} className="text-indigo-600" />
                   Daftar Konten Promosi
                 </h3>
-                <span className="text-[10px] font-bold bg-white border border-slate-100 px-3 py-1 rounded-full text-slate-500 uppercase tracking-widest shadow-sm">
+                <span className="text-[11px] font-bold bg-white border border-slate-100 px-3 py-1 rounded-full text-slate-500 capitalize shadow-sm">
                   {mediaList.length} File di DB
                 </span>
               </div>
@@ -772,19 +768,19 @@ export default function PromotionManagement() {
                     key={tab.key}
                     onClick={() => setFilter(tab.key as any)}
                     className={cn(
-                      'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all',
+                      'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all',
                       filter === tab.key
                         ? tab.key === 'active'
                           ? 'bg-emerald-500 text-white border-emerald-500'
                           : tab.key === 'inactive'
                           ? 'bg-slate-500 text-white border-slate-500'
-                          : 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-brand text-ink border-brand'
                         : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
                     )}
                   >
                     {tab.label}
                     <span className={cn(
-                      'px-1.5 py-0.5 rounded-full text-[8px] font-black',
+                      'px-1.5 py-0.5 rounded-full text-[11px] font-bold',
                       filter === tab.key ? 'bg-white/20' : 'bg-slate-100 text-slate-500'
                     )}>
                       {tab.count}

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import Sidebar from './Sidebar';
+import Sidebar, { navItems } from './Sidebar';
+import ThemeToggle from './ThemeToggle';
 import LiveClock from './LiveClock';
+import IntroSplash, { useIntro } from './IntroSplash';
 import Dashboard from './Dashboard';
 import OrderManagement from './OrderManagement';
 import ManualOrder from './ManualOrder';
@@ -22,13 +24,16 @@ import PreorderManagement from './PreorderManagement';
 import PreorderOrders from './PreorderOrders';
 import ApiDocumentation from './ApiDocumentation';
 import { cn } from '@/src/lib/utils';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, MotionConfig, useReducedMotion } from 'motion/react';
 import { Menu, Volume2, VolumeX } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useSettings } from '../contexts/SettingsContext';
 import socket from '../lib/socket';
 import { playBellWithResume, playConfiguredKdsSound, unlockAudioContext } from '../lib/audioHelper';
 import { createOrderBellDeduper, getOrderBellType, subscribeToOrderEvents } from '../lib/orderEvents';
+
+// Halaman kerja cepat kasir dan dapur: transisi dibuat singkat tanpa gerakan atau blur.
+const FAST_TABS = new Set(['orders', 'manual-order', 'voucher-desk', 'kds']);
 
 export default function Layout() {
   const { user, activeRole } = useAuth();
@@ -55,6 +60,9 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
   });
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const calmTransition = reduceMotion || FAST_TABS.has(activeTab);
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -194,6 +202,9 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
     'api-docs': 'Dokumentasi & API'
   };
 
+  const introPhase = useIntro();
+  const activeSection = navItems.find(item => item.id === activeTab)?.section;
+
   const renderContent = () => {
     switch (activeTab) {
       case 'dashboard': return <Dashboard />;
@@ -221,23 +232,27 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
   };
 
   return (
-    <div className="flex h-dvh bg-slate-50 text-slate-900 overflow-hidden">
+    <MotionConfig reducedMotion="user">
+    <IntroSplash phase={introPhase} name={user?.name} />
+    <div className={cn('app-shell', introPhase === 'hold' && 'intro-hold', 'flex h-dvh text-slate-900 overflow-hidden')}>
       {mobileNavOpen && <button type="button" aria-label="Tutup navigasi" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-30 bg-black/50 md:hidden" />}
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
       
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        <header className="h-16 border-b border-slate-100 bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-md flex items-center justify-between px-4 sm:px-8 shrink-0 z-10 gap-2">
+        <header className="h-16 border-b border-slate-100 md:border-transparent bg-white/80 md:bg-transparent dark:bg-[#1b1c1f]/80 md:dark:bg-transparent backdrop-blur-md md:backdrop-blur-none flex items-center justify-between px-4 sm:px-8 shrink-0 z-10 gap-2">
           <div className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
             <button type="button" aria-label="Buka navigasi" aria-controls="main-navigation" aria-expanded={mobileNavOpen} onClick={() => setMobileNavOpen(true)} className="md:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100 text-slate-600"><Menu size={22} /></button>
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-              {tabTitles[activeTab] || activeTab}
+            <h1 className="text-sm font-medium text-slate-500 truncate">
+              {activeSection && <span className="hidden sm:inline">{activeSection} <span aria-hidden="true" className="mx-1 text-slate-300">/</span> </span>}
+              <span className="font-semibold text-slate-900">{tabTitles[activeTab] || activeTab}</span>
             </h1>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <div className="hidden lg:block"><LiveClock /></div>
             <div className="flex items-center gap-2">
+              <ThemeToggle />
               {/* Global Kitchen Bell Toggle Button */}
               <button
                 onClick={toggleSound}
@@ -245,9 +260,9 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
                 aria-label={soundEnabled ? 'Matikan suara bel' : 'Aktifkan suara bel'}
                 aria-pressed={soundEnabled}
                 className={cn(
-                  "p-2 rounded-lg transition-colors flex items-center justify-center relative",
+                  "p-2 rounded-full transition-colors flex items-center justify-center relative",
                   soundEnabled
-                    ? "text-slate-400 hover:text-indigo-600 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    ? "text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
                     : "text-rose-500 hover:text-rose-600 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100/80 dark:hover:bg-rose-500/20"
                 )}
               >
@@ -267,7 +282,7 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
                 <p className="text-xs font-bold text-slate-900">{user?.name || 'Guest'}</p>
                 <p className="text-[10px] text-slate-500 font-medium">GeastEats &middot; {activeRole || user?.role || 'Kasir'}</p>
               </div>
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold text-xs">
+              <div className="w-9 h-9 rounded-full bg-brand-blue flex items-center justify-center text-white font-bold text-xs">
                 {(user?.name?.charAt(0) || 'U').toUpperCase()}
               </div>
             </div>
@@ -275,15 +290,16 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
         </header>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-8 custom-scrollbar">
-          <AnimatePresence mode="wait">
+        <div ref={contentRef} className="flex-1 overflow-y-auto p-4 sm:p-8 md:pt-2 custom-scrollbar">
+          <AnimatePresence mode="wait" onExitComplete={() => contentRef.current?.scrollTo(0, 0)}>
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="max-w-7xl mx-auto w-full"
+              initial={calmTransition ? { opacity: 0 } : { opacity: 0, y: 14, filter: 'blur(8px)' }}
+              // filter harus kembali ke 'none': sisa blur(0px) membuat modal `fixed` di dalam halaman salah posisi.
+              animate={calmTransition ? { opacity: 1 } : { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+              exit={calmTransition ? { opacity: 0 } : { opacity: 0, filter: 'blur(6px)' }}
+              transition={{ duration: calmTransition ? 0.1 : 0.28, ease: 'easeOut' }}
+              className={cn('max-w-7xl mx-auto w-full', !calmTransition && 'page-stagger')}
             >
               {renderContent()}
             </motion.div>
@@ -291,5 +307,6 @@ const DEFAULT_TAB_BY_ROLE: Record<string, string> = {
         </div>
       </main>
     </div>
+    </MotionConfig>
   );
 }

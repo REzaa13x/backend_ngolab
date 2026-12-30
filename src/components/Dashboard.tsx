@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import TableArt from './TableArt';
 import socket from '../lib/socket';
 import { authFetch } from '../lib/authFetch';
 import { buildSalesAxisScale, formatRupiah } from '../lib/reporting';
+import { useAuth } from '../contexts/AuthContext';
+import RollingNumber from './RollingNumber';
+import RevealText from './RevealText';
 import { 
   TrendingUp, 
   Users, 
   ShoppingBag, 
   Wallet, 
-  ArrowUpRight, 
-  ArrowDownRight,
   MoreHorizontal,
   CheckCircle2,
   Clock,
@@ -58,7 +60,21 @@ const DEFAULT_SALES_DATA: SalesPoint[] = [
   { day: 'Min', sales: 0 },
 ];
 
+const PIE_COLORS = ['#0053B8', '#1F6FD1', '#6FA3E3', '#B5CFF0', '#FFCB9E', '#FF9D52', '#FF6D00'];
+const TODAY_COLOR = '#FF6D00';
+const PAST_DAY_COLOR = '#1F6FD1';
+
+function greetingForHour(hour: number) {
+  if (hour >= 4 && hour < 11) return 'Selamat pagi,';
+  if (hour >= 11 && hour < 15) return 'Selamat siang,';
+  if (hour >= 15 && hour < 18) return 'Selamat sore,';
+  return 'Selamat malam,';
+}
+
 export default function Dashboard() {
+  const { user } = useAuth();
+  // Dikunci saat halaman dibuka agar animasi judul tidak berulang di setiap pembaruan data.
+  const [greeting] = useState(() => greetingForHour(new Date().getHours()));
   const [stats, setStats] = useState({
     totalRevenue: 0,
     pendingOrders: 0,
@@ -77,7 +93,7 @@ export default function Dashboard() {
 
     // Header
     doc.setFontSize(20);
-    doc.setTextColor(79, 70, 229); // Indigo-600
+    doc.setTextColor(194, 75, 0); // Oranye merek
     doc.text('LAPORAN RIWAYAT TRANSAKSI', 14, 22);
     
     doc.setFontSize(10);
@@ -110,7 +126,7 @@ export default function Dashboard() {
         t.status.toUpperCase(), 
         formatRupiah(t.amount)
       ]),
-      headStyles: { fillColor: [79, 70, 229], fontSize: 10, halign: 'center' },
+      headStyles: { fillColor: [194, 75, 0], fontSize: 10, halign: 'center' },
       bodyStyles: { fontSize: 9 },
       columnStyles: {
         5: { halign: 'right' }
@@ -211,30 +227,9 @@ export default function Dashboard() {
   );
 
   const summaryCards = [
-    { 
-      label: 'Total Pemasukan', 
-      value: formatRupiah(stats?.totalRevenue ?? 0), 
-      change: '+12.5%', 
-      isPositive: true, 
-      icon: TrendingUp,
-      color: 'indigo'
-    },
-    { 
-      label: 'Pesanan Tertunda', 
-      value: (stats?.pendingOrders ?? 0).toString(), 
-      change: '-2.4%', 
-      isPositive: true, 
-      icon: ShoppingBag,
-      color: 'amber'
-    },
-    { 
-      label: 'Koin Terdistribusi', 
-      value: (stats?.distributedCoins ?? 0).toLocaleString('id-ID'), 
-      change: '+18.2%', 
-      isPositive: true, 
-      icon: Wallet,
-      color: 'emerald'
-    },
+    { label: 'Total pemasukan', value: formatRupiah(stats?.totalRevenue ?? 0), icon: TrendingUp },
+    { label: 'Pesanan tertunda', value: (stats?.pendingOrders ?? 0).toString(), icon: ShoppingBag },
+    { label: 'Koin terdistribusi', value: (stats?.distributedCoins ?? 0).toLocaleString('id-ID'), icon: Wallet },
   ];
 
   const renderChart = () => {
@@ -272,9 +267,9 @@ export default function Dashboard() {
             <Line 
               type="monotone" 
               dataKey="sales" 
-              stroke="#4F46E5" 
+              stroke={TODAY_COLOR} 
               strokeWidth={3} 
-              dot={{ fill: '#4F46E5', strokeWidth: 2, r: 4, stroke: '#fff' }}
+              dot={{ fill: TODAY_COLOR, strokeWidth: 2, r: 4, stroke: '#fff' }}
               activeDot={{ r: 6, strokeWidth: 0 }}
             />
           </LineChart>
@@ -293,7 +288,7 @@ export default function Dashboard() {
               nameKey="day"
             >
               {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={['#4F46E5', '#6366F1', '#818CF8', '#A5B4FC', '#C7D2FE', '#E0E7FF', '#EEF2FF'][index % 7]} />
+                <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
               ))}
             </Pie>
             <Tooltip 
@@ -329,7 +324,7 @@ export default function Dashboard() {
               tickFormatter={(value) => formatRupiah(value)}
             />
             <Tooltip 
-              cursor={{ fill: '#F8FAFC' }}
+              cursor={{ fill: 'rgb(113 113 122 / 0.10)' }}
               contentStyle={{ 
                 borderRadius: '12px', 
                 border: '1px solid #F1F5F9', 
@@ -339,9 +334,9 @@ export default function Dashboard() {
               }}
               formatter={(value: any) => [formatRupiah(value), 'Penjualan']}
             />
-            <Bar dataKey="sales" radius={[6, 6, 0, 0]} barSize={40}>
+            <Bar dataKey="sales" radius={[12, 12, 12, 12]} maxBarSize={44} animationDuration={900} animationEasing="ease-out">
               {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={index === chartData.length - 1 ? '#4F46E5' : '#E2E8F0'} />
+                <Cell key={`cell-${index}`} fill={index === chartData.length - 1 ? TODAY_COLOR : PAST_DAY_COLOR} />
               ))}
             </Bar>
           </BarChart>
@@ -350,53 +345,48 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-8">
-      {/* Welcome Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-2xl font-bold text-slate-900">Ringkasan Dasbor</h2>
-          <p className="text-sm text-slate-500 font-medium">Memantau transaksi dan aktivitas pengguna secara real-time.</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button 
+    <div className="space-y-4 sm:space-y-6">
+      {/* Banner sambutan */}
+      <div className="relative overflow-hidden rounded-3xl glow-ink px-6 py-7 sm:px-9 sm:py-12 text-white">
+        <TableArt className="hidden sm:block absolute inset-y-0 right-0 h-full w-[44%]" />
+        <div className="relative flex flex-col items-start gap-6 sm:max-w-[52%]">
+          <div className="min-w-0">
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance">
+              <RevealText text={`${greeting} ${user?.name || 'Tim Ngolab'}`} />
+            </h2>
+            <p className="mt-2 text-sm text-stone-300">Pantau transaksi dan aktivitas pelanggan secara langsung.</p>
+          </div>
+          <button
             onClick={() => {
               authFetch('/api/orders/simulate', { method: 'POST' });
               alert('Pesanan baru telah disimulasikan! Cek di Kasir atau Dapur.');
             }}
-            className="flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-100 transition-all shadow-sm"
+            className="flex items-center gap-2 px-5 py-3 bg-brand text-ink rounded-full text-sm font-bold hover:bg-indigo-400 active:scale-[0.98] transition"
           >
-            <ShoppingBag size={14} />
-            Simulasi Pesanan
+            <ShoppingBag size={16} />
+            Simulasi pesanan
           </button>
         </div>
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
         {summaryCards.map((card, i) => (
           <motion.div
             key={card.label}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="bg-white p-6 rounded-2xl border border-slate-100 shadow-premium group hover:border-indigo-100 transition-all"
+            whileHover={{ y: -4 }}
+            transition={{ delay: i * 0.08, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className={cn('bg-white p-6 rounded-3xl border border-slate-100 shadow-premium', i === 0 && 'sm:col-span-2 xl:col-span-1')}
           >
-            <div className="flex items-start justify-between mb-4">
-              <div className={`p-3 rounded-xl bg-${card.color}-50 text-${card.color}-600`}>
-                <card.icon className="w-6 h-6" />
+            <div className="flex items-center gap-3 mb-5">
+              <div className={cn('w-11 h-11 rounded-2xl flex items-center justify-center', ['bg-brand text-ink', 'bg-graphite text-white', 'bg-brand-blue text-white'][i % 3])}>
+                <card.icon className="w-5 h-5" />
               </div>
-              <div className={cn(
-                "flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full",
-                card.isPositive ? "bg-emerald-50 text-emerald-600" : "bg-rose-50 text-rose-600"
-              )}>
-                {card.isPositive ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-                {card.change}
-              </div>
+              <p className="text-sm font-medium text-slate-500">{card.label}</p>
             </div>
-            <div>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">{card.label}</p>
-              <h3 className="text-2xl font-bold text-slate-900">{card.value}</h3>
-            </div>
+            <p className="text-3xl font-bold tracking-tight text-slate-900"><RollingNumber value={card.value} /></p>
           </motion.div>
         ))}
       </div>
@@ -406,7 +396,7 @@ export default function Dashboard() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3 }}
-        className="bg-white p-6 rounded-2xl border border-slate-100 shadow-premium"
+        className="bg-white p-4 sm:p-6 rounded-3xl border border-slate-100 shadow-premium"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div className="flex items-center gap-3">
@@ -462,9 +452,9 @@ export default function Dashboard() {
         </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
         {/* Recent Activity */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-100 shadow-premium overflow-hidden">
+        <div className="xl:col-span-2 min-w-0 bg-white rounded-3xl border border-slate-100 shadow-premium overflow-hidden">
           <div className="p-6 border-b border-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-slate-900">Riwayat Transaksi Terpercaya</h3>
@@ -487,7 +477,7 @@ export default function Dashboard() {
           <div className="overflow-x-auto">
             <table className="w-full text-left">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300  dark: text-[10px] uppercase tracking-widest  font-bold">
+                <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300 dark: text-[11px] font-bold">
                   <th className="px-6 py-4">Faktur</th>
                   <th className="px-6 py-4">Pelanggan</th>
                   <th className="px-6 py-4">Metode</th>
@@ -509,18 +499,18 @@ export default function Dashboard() {
                     <td className="px-6 py-4">
                       <div className="flex flex-col">
                         <span className="text-sm text-slate-900 font-bold">{row.user}</span>
-                        <span className="text-[10px] text-slate-400 font-medium">{row.date}</span>
+                        <span className="text-[11px] text-slate-400 font-medium">{row.date}</span>
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-[9px] font-black uppercase">
+                      <span className="px-2 py-1 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold capitalize">
                         {row.method}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm font-bold text-slate-900">{formatRupiah(row.amount)}</td>
                     <td className="px-6 py-4">
                       <span className={cn(
-                        "px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                        "px-2.5 py-1 rounded-full text-[11px] font-bold capitalize",
                         row.status === 'lunas' ? "status-paid" : "status-pending"
                       )}>
                         {row.status}
@@ -530,7 +520,8 @@ export default function Dashboard() {
                       <button
                         onClick={() => setSelectedTx(row)}
                         title="Lihat detail transaksi"
-                        className="p-1.5 text-slate-400 hover:text-indigo-600 opacity-0 group-hover:opacity-100 transition-all"
+                        className="p-1.5 text-slate-400 hover:text-indigo-600 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-all"
+                        aria-label={`Lihat detail transaksi ${row.id}`}
                       >
                         <MoreHorizontal size={16} />
                       </button>
@@ -559,18 +550,18 @@ export default function Dashboard() {
                   ['Pembayaran', selectedTx.status],
                 ].map(([label, value]) => (
                   <div key={String(label)} className="flex items-center justify-between gap-4">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</span>
+                    <span className="text-[11px] font-semibold capitalize text-slate-400">{label}</span>
                     <span className="font-bold text-slate-800 text-right">{String(value || '-')}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between gap-4 pt-2 border-t border-slate-100">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Total</span>
-                  <span className="font-black text-indigo-600">{formatRupiah(selectedTx.amount || 0)}</span>
+                  <span className="text-[11px] font-semibold capitalize text-slate-400">Total</span>
+                  <span className="font-bold text-indigo-600">{formatRupiah(selectedTx.amount || 0)}</span>
                 </div>
               </div>
               {selectedTx.items?.length > 0 && (
                 <div className="mt-4 pt-4 border-t border-slate-100 space-y-1.5">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Rincian Item</p>
+                  <p className="text-[11px] font-semibold text-slate-400 mb-2">Rincian Item</p>
                   {selectedTx.items.map((item: any, idx: number) => (
                     <div key={idx} className="flex justify-between text-xs">
                       <span className="text-slate-600 font-medium">{item.quantity}x {item.name}</span>
@@ -581,7 +572,7 @@ export default function Dashboard() {
               )}
               <button
                 onClick={() => setSelectedTx(null)}
-                className="w-full mt-5 py-3 bg-slate-100 text-slate-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-200 transition-all"
+                className="w-full mt-5 py-3 bg-slate-100 text-slate-600 rounded-xl text-[11px] font-semibold hover:bg-slate-200 transition-all"
               >
                 Tutup
               </button>
@@ -591,7 +582,7 @@ export default function Dashboard() {
 
         {/* System Health */}
         <div className="space-y-6">
-          <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-premium">
+          <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-premium">
             <h3 className="font-bold text-slate-900 mb-6">Kesehatan Sistem</h3>
             <div className="space-y-6">
               {[
@@ -606,7 +597,7 @@ export default function Dashboard() {
                     </div>
                     <span className="text-sm font-bold text-slate-700">{item.label}</span>
                   </div>
-                  <span className={`text-[10px] font-bold uppercase tracking-wider text-${item.color}-600`}>
+                  <span className={`text-xs font-semibold text-${item.color}-600`}>
                     {item.status}
                   </span>
                 </div>
@@ -614,10 +605,10 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="bg-indigo-600 p-6 rounded-2xl text-white shadow-lg shadow-indigo-200 dark:shadow-none relative overflow-hidden group">
+          <div className="bg-brand p-6 rounded-3xl text-ink dark:shadow-none relative overflow-hidden group">
             <div className="relative z-10">
               <h4 className="font-bold mb-2">Dukungan Premium</h4>
-              <p className="text-xs text-indigo-100 mb-4 font-medium">Butuh bantuan dengan sistem manajemen kantin Anda?</p>
+              <p className="text-sm text-ink/80 mb-4">Butuh bantuan dengan sistem manajemen kantin Anda?</p>
               <button className="w-full py-2.5 bg-white text-indigo-600 rounded-xl text-xs font-bold hover:bg-indigo-50 transition-colors">
                 Hubungi Dukungan
               </button>

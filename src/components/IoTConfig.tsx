@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PageHeading from './PageHeading';
 import * as Slider from '@radix-ui/react-slider';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { 
@@ -19,8 +20,7 @@ import {
   Sun,
   Moon,
   BellRing,
-  Trash2
-} from 'lucide-react';
+  Trash2, Settings } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 import { useSettings } from '../contexts/SettingsContext';
@@ -300,12 +300,7 @@ export default function IoTConfig() {
 
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Pengaturan Admin</h1>
-            <p className="text-slate-500 text-sm font-medium mt-1">
-              Kelola kustomisasi identitas brand cafe, kalibrasi jarak sensor IoT, dan parameter kiosk.
-            </p>
-          </div>
+          <PageHeading icon={Settings} tone="ink" title="Pengaturan Admin" description="Kelola identitas brand cafe, kalibrasi jarak sensor IoT, dan parameter kiosk." />
           <div className="flex items-center gap-3">
             <button 
               onClick={handleReset}
@@ -317,7 +312,7 @@ export default function IoTConfig() {
             <button 
               onClick={handleSave}
               disabled={isSaving}
-              className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg hover:shadow-indigo-200 disabled:opacity-60"
+              className="flex items-center gap-2 px-6 py-3 bg-brand text-ink rounded-xl text-xs font-bold hover:bg-indigo-400 transition-all shadow-lg disabled:opacity-60"
             >
               {isSaving ? 'Menyimpan...' : 'Simpan Konfigurasi'}
             </button>
@@ -329,7 +324,7 @@ export default function IoTConfig() {
           <button
             onClick={() => setActiveTab('brand')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all",
+              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold transition-all",
               activeTab === 'brand' 
                 ? "bg-white text-indigo-600 shadow-sm border border-slate-100" 
                 : "text-slate-400 hover:text-slate-700"
@@ -341,7 +336,7 @@ export default function IoTConfig() {
           <button
             onClick={() => setActiveTab('sensor')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all",
+              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold transition-all",
               activeTab === 'sensor' 
                 ? "bg-white text-indigo-600 shadow-sm border border-slate-100" 
                 : "text-slate-400 hover:text-slate-700"
@@ -353,7 +348,7 @@ export default function IoTConfig() {
           <button
             onClick={() => setActiveTab('system')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all",
+              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold transition-all",
               activeTab === 'system' 
                 ? "bg-white text-indigo-600 shadow-sm border border-slate-100" 
                 : "text-slate-400 hover:text-slate-700"
@@ -365,7 +360,7 @@ export default function IoTConfig() {
           <button
             onClick={() => setActiveTab('sound')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all",
+              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold transition-all",
               activeTab === 'sound'
                 ? "bg-white text-indigo-600 shadow-sm border border-slate-100"
                 : "text-slate-400 hover:text-slate-700"
@@ -377,7 +372,7 @@ export default function IoTConfig() {
           <button
             onClick={() => setActiveTab('loyalty')}
             className={cn(
-              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all",
+              "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-semibold transition-all",
               activeTab === 'loyalty'
                 ? "bg-white text-indigo-600 shadow-sm border border-slate-100"
                 : "text-slate-400 hover:text-slate-700"
@@ -407,7 +402,7 @@ export default function IoTConfig() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Nama Brand Cafe</label>
+                    <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Nama Brand Cafe</label>
                     <input 
                       type="text" 
                       value={brandName}
@@ -418,7 +413,7 @@ export default function IoTConfig() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Brand Slogan / Subtitle</label>
+                    <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Brand Slogan / Subtitle</label>
                     <input 
                       type="text" 
                       value={brandSubtitle}
@@ -432,7 +427,7 @@ export default function IoTConfig() {
 
                 {/* Mode Tampilan Aplikasi (Light / Dark Mode) */}
                 <div className="border-t border-slate-100 pt-6">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Mode Tampilan Aplikasi (Seluruh Halaman)</label>
+                  <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Mode Tampilan Aplikasi (Seluruh Halaman)</label>
                   <div className="flex gap-4">
                     <button
                       type="button"
@@ -441,9 +436,9 @@ export default function IoTConfig() {
                         applyThemeModePreview('light');
                       }}
                       className={cn(
-                        "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border transition-all text-xs font-black uppercase tracking-wider shadow-sm",
+                        "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border transition-all text-xs font-semibold shadow-sm",
                         themeMode === 'light'
-                          ? "border-slate-800 bg-slate-900 text-white"
+                          ? "border-slate-800 bg-graphite text-white"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       )}
                     >
@@ -457,9 +452,9 @@ export default function IoTConfig() {
                         applyThemeModePreview('dark');
                       }}
                       className={cn(
-                        "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border transition-all text-xs font-black uppercase tracking-wider shadow-sm",
+                        "flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl border transition-all text-xs font-semibold shadow-sm",
                         themeMode === 'dark'
-                          ? "border-slate-800 bg-slate-900 text-white"
+                          ? "border-slate-800 bg-graphite text-white"
                           : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                       )}
                     >
@@ -473,7 +468,7 @@ export default function IoTConfig() {
 
                 {/* Receipt Footer */}
                 <div>
-                  <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Footer Struk Pembelian (Receipt)</label>
+                  <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Footer Struk Pembelian (Receipt)</label>
                   <textarea 
                     value={receiptFooter}
                     onChange={e => setReceiptFooter(e.target.value)}
@@ -494,7 +489,7 @@ export default function IoTConfig() {
               >
                 <div className="bg-white border border-slate-100 rounded-3xl p-8 space-y-8 shadow-premium">
                   <div>
-                    <h3 className="text-lg font-bold text-slate-900 font-extrabold">Kalibrasi Sensor Hand Gesture</h3>
+                    <h3 className="text-lg font-bold text-slate-900 font-bold">Kalibrasi Sensor Hand Gesture</h3>
                     <p className="text-xs text-slate-400 font-medium">Atur area jangkauan aman dan durasi gesture penahan klik sensor APDS9960.</p>
                   </div>
 
@@ -508,7 +503,7 @@ export default function IoTConfig() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <h4 className="text-xs uppercase font-extrabold tracking-wider text-slate-500">Jarak Deteksi Aman</h4>
+                            <h4 className="text-xs font-bold text-slate-500">Jarak Deteksi Aman</h4>
                             <Tooltip.Root>
                               <Tooltip.Trigger asChild>
                                 <button className="text-slate-300 hover:text-indigo-600 transition-colors">
@@ -517,7 +512,7 @@ export default function IoTConfig() {
                               </Tooltip.Trigger>
                               <Tooltip.Portal>
                                 <Tooltip.Content
-                                  className="bg-slate-900 text-white p-3 rounded-xl text-[10px] max-w-xs shadow-xl z-50 animate-in zoom-in-95 duration-200 font-semibold"
+                                  className="bg-graphite text-white p-3 rounded-xl text-[11px] max-w-xs shadow-xl z-50 animate-in zoom-in-95 duration-200 font-semibold"
                                   sideOffset={5}
                                 >
                                   Membatasi trigger gesture hanya jika tangan berada pada rentang jarak ini untuk mencegah "Ghost Clicks" dari pejalan kaki.
@@ -543,20 +538,20 @@ export default function IoTConfig() {
                           
                           <motion.div 
                             animate={{ height: `${(activeZone[0] - 40) * 2.2 + 15}%` }}
-                            className="w-20 bg-indigo-600/10 border-t-2 border-indigo-600 shadow-[0_0_15px_rgba(79,70,229,0.15)] relative flex items-center justify-center"
+                            className="w-20 bg-indigo-600/10 border-t-2 border-indigo-600 shadow-[0_0_15px_rgba(255,109,0,0.25)] relative flex items-center justify-center"
                           >
-                            <div className="absolute -top-7 text-indigo-600 font-mono font-black text-xs">
+                            <div className="absolute -top-7 text-indigo-600 font-mono font-bold text-xs">
                               {activeZone[0]}cm
                             </div>
                           </motion.div>
-                          <div className="absolute bottom-2 text-[8px] uppercase tracking-widest text-slate-400 font-black">
+                          <div className="absolute bottom-2 text-[11px] text-slate-400 font-semibold">
                             Zona Aman Deteksi
                           </div>
                         </div>
 
                         <div className="space-y-4">
                           <div className="flex justify-between text-xs font-bold">
-                            <span className="text-slate-400 uppercase tracking-widest">Jarak Kalibrasi</span>
+                            <span className="text-slate-400 capitalize">Jarak Kalibrasi</span>
                             <span className="font-mono text-indigo-600">{activeZone[0]}cm</span>
                           </div>
                           <Slider.Root
@@ -575,7 +570,7 @@ export default function IoTConfig() {
                               aria-label="Active Zone"
                             />
                           </Slider.Root>
-                          <div className="flex justify-between text-[9px] text-slate-400 font-bold uppercase tracking-tighter">
+                          <div className="flex justify-between text-[11px] text-slate-400 font-bold">
                             <span>40cm (Sempit)</span>
                             <span>80cm (Lebar)</span>
                           </div>
@@ -591,7 +586,7 @@ export default function IoTConfig() {
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <h4 className="text-xs uppercase font-extrabold tracking-wider text-slate-500">Hold Confirm (Dwell)</h4>
+                            <h4 className="text-xs font-bold text-slate-500">Hold Confirm (Dwell)</h4>
                             <Tooltip.Root>
                               <Tooltip.Trigger asChild>
                                 <button className="text-slate-300 hover:text-indigo-600 transition-colors">
@@ -600,7 +595,7 @@ export default function IoTConfig() {
                               </Tooltip.Trigger>
                               <Tooltip.Portal>
                                 <Tooltip.Content
-                                  className="bg-slate-900 text-white p-3 rounded-xl text-[10px] max-w-xs shadow-xl z-50 animate-in zoom-in-95 duration-200 font-semibold"
+                                  className="bg-graphite text-white p-3 rounded-xl text-[11px] max-w-xs shadow-xl z-50 animate-in zoom-in-95 duration-200 font-semibold"
                                   sideOffset={5}
                                 >
                                   Durasi tangan user harus diam di satu tempat (Dwell) untuk memicu trigger klik pada menu kiosk.
@@ -639,15 +634,15 @@ export default function IoTConfig() {
                               />
                             </svg>
                             <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-                              <span className="text-base font-black font-mono text-slate-900">{dwellTime[0]}s</span>
-                              <span className="text-[8px] uppercase text-slate-400 font-black mt-0.5">Tahan</span>
+                              <span className="text-base font-bold font-mono text-slate-900">{dwellTime[0]}s</span>
+                              <span className="text-[11px] capitalize text-slate-400 font-semibold mt-0.5">Tahan</span>
                             </div>
                           </div>
                         </div>
 
                         <div className="space-y-4">
                           <div className="flex justify-between text-xs font-bold">
-                            <span className="text-slate-400 uppercase tracking-widest">Durasi Klik</span>
+                            <span className="text-slate-400 capitalize">Durasi Klik</span>
                             <span className="font-mono text-indigo-600">{dwellTime[0]}s</span>
                           </div>
                           <Slider.Root
@@ -666,7 +661,7 @@ export default function IoTConfig() {
                               aria-label="Dwell Time"
                             />
                           </Slider.Root>
-                          <div className="flex justify-between text-[9px] text-slate-400 font-bold uppercase tracking-tighter">
+                          <div className="flex justify-between text-[11px] text-slate-400 font-bold">
                             <span>0.5 Detik (Instan)</span>
                             <span>3.0 Detik (Lambat)</span>
                           </div>
@@ -678,14 +673,14 @@ export default function IoTConfig() {
                 </div>
 
                 {/* LIVE SENSOR SIMULATOR PANEL */}
-                <div className="bg-slate-900 border border-slate-950 rounded-3xl p-8 text-white relative overflow-hidden">
+                <div className="bg-graphite border border-slate-950 rounded-3xl p-8 text-white relative overflow-hidden">
                   <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
                     <Activity className="w-40 h-40" />
                   </div>
 
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6 mb-6">
                     <div>
-                      <h3 className="text-base font-black uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                      <h3 className="text-base font-semibold text-indigo-400 flex items-center gap-2">
                         <Activity className="w-5 h-5 animate-pulse text-indigo-400" />
                         Live Sensor Testing Simulator
                       </h3>
@@ -695,10 +690,10 @@ export default function IoTConfig() {
                     <button
                       onClick={() => setIsSimulating(!isSimulating)}
                       className={cn(
-                        "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all shadow-md shrink-0 uppercase tracking-widest",
+                        "flex items-center gap-2 px-5 py-3 rounded-xl text-xs font-bold transition-all shadow-md shrink-0",
                         isSimulating 
                           ? "bg-rose-600 hover:bg-rose-700 text-white" 
-                          : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                          : "bg-brand hover:bg-indigo-400 text-ink"
                       )}
                     >
                       {isSimulating ? <Square size={14} /> : <Play size={14} />}
@@ -708,12 +703,12 @@ export default function IoTConfig() {
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="bg-slate-950/50 border border-slate-800 p-5 rounded-2xl flex flex-col items-center justify-center text-center">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">Jarak Tangan Terbaca</p>
-                      <p className="text-4xl font-mono font-black text-white mt-2 mb-1">
+                      <p className="text-[11px] font-semibold text-slate-500">Jarak Tangan Terbaca</p>
+                      <p className="text-4xl font-mono font-bold text-white mt-2 mb-1">
                         {isSimulating ? `${simulatedDistance} cm` : '--'}
                       </p>
                       <span className={cn(
-                        "px-2.5 py-0.5 text-[9px] font-extrabold uppercase rounded-full border",
+                        "px-2.5 py-0.5 text-[11px] font-bold capitalize rounded-full border",
                         !isSimulating 
                           ? "bg-slate-800 text-slate-400 border-slate-700" 
                           : simulatedDistance <= activeZone[0]
@@ -725,7 +720,7 @@ export default function IoTConfig() {
                     </div>
 
                     <div className="bg-slate-950/50 border border-slate-800 p-5 rounded-2xl flex flex-col items-center justify-center">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3 text-center">Progres Confirm (Hold)</p>
+                      <p className="text-[11px] font-semibold text-slate-500 mb-3 text-center">Progres Confirm (Hold)</p>
                       
                       <div className="relative w-16 h-16">
                         <svg className="w-full h-full -rotate-90">
@@ -742,21 +737,21 @@ export default function IoTConfig() {
                             cy="32"
                             r="26"
                             fill="transparent"
-                            stroke="#4f46e5"
+                            stroke="#FF6D00"
                             strokeWidth="4"
                             strokeDasharray="163.3"
                             strokeDashoffset={163.3 - (163.3 * simulatedProgress) / 100}
                             className="transition-all duration-75"
                           />
                         </svg>
-                        <div className="absolute inset-0 flex items-center justify-center text-xs font-mono font-black">
+                        <div className="absolute inset-0 flex items-center justify-center text-xs font-mono font-bold">
                           {simulatedProgress}%
                         </div>
                       </div>
                     </div>
 
                     <div className="bg-slate-950/50 border border-slate-800 p-5 rounded-2xl flex flex-col justify-center text-xs space-y-2 text-slate-300 font-medium">
-                      <p className="font-bold text-white border-b border-slate-800 pb-1 mb-1 uppercase tracking-widest text-[9px]">Status Alur</p>
+                      <p className="font-bold text-white border-b border-slate-800 pb-1 mb-1 text-[11px]">Status Alur</p>
                       <div className="flex justify-between">
                         <span>Jangkauan Kalibrasi:</span>
                         <span className="font-mono text-indigo-400 font-bold">{activeZone[0]} cm</span>
@@ -768,7 +763,7 @@ export default function IoTConfig() {
                       <div className="flex justify-between">
                         <span>Pemicu Klik Kiosk:</span>
                         <span className={cn(
-                          "font-bold uppercase text-[9px]",
+                          "font-bold capitalize text-[11px]",
                           simulatedProgress >= 100 ? "text-emerald-400" : "text-slate-400"
                         )}>
                           {simulatedProgress >= 100 ? "✓ CLICK TRIGGERED" : "Menunggu..."}
@@ -807,10 +802,10 @@ export default function IoTConfig() {
                   { type: 'ready' as const, title: 'Pesanan Siap', description: 'Diputar ketika pesanan selesai dimasak dan siap diambil.', url: settings.kds_ready_sound_url }
                 ]).map(sound => (
                   <div key={sound.type} className="p-5 rounded-2xl border border-slate-200 space-y-4">
-                    <div className="flex items-start justify-between gap-4"><div><p className="font-bold text-slate-900">{sound.title}</p><p className="text-xs text-slate-400 mt-1">{sound.description}</p></div><span className={cn('px-2 py-1 rounded-full text-[10px] font-black', sound.url ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500')}>{sound.url ? 'KUSTOM' : 'BAWAAN'}</span></div>
+                    <div className="flex items-start justify-between gap-4"><div><p className="font-bold text-slate-900">{sound.title}</p><p className="text-xs text-slate-400 mt-1">{sound.description}</p></div><span className={cn('px-2 py-1 rounded-full text-[11px] font-bold', sound.url ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500')}>{sound.url ? 'KUSTOM' : 'BAWAAN'}</span></div>
                     {sound.url && <audio controls preload="metadata" src={sound.url} className="w-full h-10" />}
                     <div className="flex flex-wrap gap-2">
-                      <label className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold cursor-pointer flex items-center gap-2"><UploadCloud size={15}/>{uploadingSound === sound.type ? 'Mengunggah...' : 'Upload Suara'}<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm,.mp3,.wav,.ogg,.m4a,.webm" disabled={uploadingSound !== null} className="hidden" onChange={event => handleSoundUpload(sound.type, event.target.files?.[0])}/></label>
+                      <label className="px-4 py-2.5 rounded-xl bg-brand text-ink text-xs font-bold cursor-pointer flex items-center gap-2"><UploadCloud size={15}/>{uploadingSound === sound.type ? 'Mengunggah...' : 'Upload Suara'}<input type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/webm,.mp3,.wav,.ogg,.m4a,.webm" disabled={uploadingSound !== null} className="hidden" onChange={event => handleSoundUpload(sound.type, event.target.files?.[0])}/></label>
                       <button type="button" onClick={() => testKdsSound(sound.type)} className="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold flex items-center gap-2"><Play size={15}/> Tes Suara</button>
                       {sound.url && <button type="button" onClick={() => resetKdsSound(sound.type)} className="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold flex items-center gap-2"><Trash2 size={15}/> Gunakan Bawaan</button>}
                     </div>
@@ -835,7 +830,7 @@ export default function IoTConfig() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Rate Poin (poin per Rp 1)</label>
+                    <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Rate Poin (poin per Rp 1)</label>
                     <input 
                       type="number" 
                       step="0.001"
@@ -845,7 +840,7 @@ export default function IoTConfig() {
                       onChange={e => setCoinRewardRate(e.target.value)}
                       className="w-full bg-slate-50 border border-slate-100 rounded-xl px-4 py-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-bold"
                     />
-                    <p className="text-[10px] text-slate-500 mt-2">Rekomendasi: 0.001 = 1 poin setiap Rp 1.000. Contoh 0.005 = 5 poin setiap Rp 1.000 (0,5% nilai transaksi). Maksimal 0.1 untuk mencegah pemberian poin tidak sengaja terlalu besar.</p>
+                    <p className="text-[11px] text-slate-500 mt-2">Rekomendasi: 0.001 = 1 poin setiap Rp 1.000. Contoh 0.005 = 5 poin setiap Rp 1.000 (0,5% nilai transaksi). Maksimal 0.1 untuk mencegah pemberian poin tidak sengaja terlalu besar.</p>
                   </div>
                 </div>
               </motion.div>
@@ -865,7 +860,7 @@ export default function IoTConfig() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-slate-50 pb-6">
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Layar Kiosk Idle Timeout (detik)</label>
+                    <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Layar Kiosk Idle Timeout (detik)</label>
                     <input 
                       type="number" 
                       min={10}
@@ -877,7 +872,7 @@ export default function IoTConfig() {
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block">Metode Interaksi Layar</label>
+                    <label className="text-[11px] font-semibold text-slate-400 mb-2 block">Metode Interaksi Layar</label>
                     <div className="flex gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200">
                       {[
                         { id: 'gesture', label: 'Air Gesture' },
@@ -889,7 +884,7 @@ export default function IoTConfig() {
                           type="button"
                           onClick={() => setKioskMode(mode.id)}
                           className={cn(
-                            'flex-1 text-[10px] font-black uppercase tracking-wider py-2.5 rounded-lg transition-all',
+                            'flex-1 text-[11px] font-semibold py-2.5 rounded-lg transition-all',
                             kioskMode === mode.id
                               ? 'bg-white text-indigo-600 shadow-sm'
                               : 'text-slate-400 hover:text-slate-700'
@@ -909,7 +904,7 @@ export default function IoTConfig() {
                       <AlertTriangle size={20} />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest">Mode Pemeliharaan (Maintenance Mode)</h4>
+                      <h4 className="text-xs font-bold text-slate-800">Mode Pemeliharaan (Maintenance Mode)</h4>
                       <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                         Menutup layar pemesanan kiosk dan menampilkan pesan "Dalam Pemeliharaan" kepada pelanggan umum.
                       </p>
@@ -942,19 +937,19 @@ export default function IoTConfig() {
             <div className="bg-slate-50 rounded-3xl border border-slate-100 p-6 flex gap-4">
               <Info className="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" />
               <div className="text-xs font-medium text-slate-600 space-y-1.5 leading-relaxed">
-                <p className="font-extrabold text-slate-800 uppercase tracking-wider">Catatan Konfigurasi</p>
+                <p className="font-bold text-slate-800">Catatan Konfigurasi</p>
                 <p>
-                  Perubahan nama brand, subtitle, dan logo akan langsung mengubah estetika identitas visual pada **Sidebar Utama** dan **Invoice Pembelian**.
+                  Perubahan nama brand, subtitle, dan logo akan langsung mengubah estetika identitas visual pada Sidebar Utama dan Invoice Pembelian.
                 </p>
                 <p>
-                  Direkomendasikan melakukan pengetesan menggunakan **Live Sensor Simulator** di tab Kalibrasi untuk memastikan jarak deteksi aman tangan dan responsivitas klik (*dwell time*) nyaman digunakan oleh pelanggan fisik.
+                  Direkomendasikan melakukan pengetesan menggunakan Live Sensor Simulator di tab Kalibrasi untuk memastikan jarak deteksi aman tangan dan responsivitas klik (dwell time) nyaman digunakan oleh pelanggan fisik.
                 </p>
               </div>
             </div>
 
             {/* Active Profile Status Preview Card */}
             <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-premium space-y-4">
-              <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 border-b border-slate-50 pb-2">Status Server IoT & Kiosk</p>
+              <p className="text-[11px] font-semibold text-slate-400 border-b border-slate-50 pb-2">Status Server IoT & Kiosk</p>
               
               <div className="space-y-3.5 text-xs font-bold text-slate-600">
                 <div className="flex justify-between items-center">
@@ -970,7 +965,7 @@ export default function IoTConfig() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Mode Layar:</span>
-                  <span className="text-indigo-600 font-extrabold capitalize">{kioskMode} Mode</span>
+                  <span className="text-indigo-600 font-bold capitalize">{kioskMode} Mode</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-400">Idle Timeout:</span>
@@ -979,7 +974,7 @@ export default function IoTConfig() {
                 <div className="flex justify-between">
                   <span className="text-slate-400">Pemeliharaan:</span>
                   <span className={cn(
-                    "text-[10px] px-1.5 py-0.5 rounded font-black uppercase",
+                    "text-[11px] px-1.5 py-0.5 rounded font-semibold capitalize",
                     maintenanceMode ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-400"
                   )}>
                     {maintenanceMode ? "Aktif" : "Non-Aktif"}

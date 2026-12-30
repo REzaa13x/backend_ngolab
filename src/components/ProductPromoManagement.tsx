@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import PageHeading from './PageHeading';
 import { useAuth } from '../contexts/AuthContext';
 import { Coins, Plus, Trash2, ToggleLeft, ToggleRight, Gift, Users, TrendingUp, Tag, Clock, Percent, X, CheckCircle2, ArrowDown, ArrowUp, Pencil } from 'lucide-react';
 import { authFetch } from '../lib/authFetch';
@@ -318,16 +319,8 @@ export default function ProductPromoManagement() {
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-200 dark:shadow-none">
-              <Tag size={22}/>
-            </div>
-            Manajemen Promo Produk
-          </h2>
-          <p className="text-sm text-slate-500 mt-1">Buat & kelola promo koin yang berlaku khusus per produk</p>
-        </div>
-        <button onClick={() => { if (showForm) { handleCloseForm(); } else { setShowForm(true); } }} className={cn("flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-lg", showForm ? "bg-slate-200 text-slate-600 shadow-none" : "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-indigo-200 dark:shadow-none hover:shadow-indigo-300 dark:shadow-none")}>
+        <PageHeading icon={Tag} tone="blue" title="Manajemen Promo Produk" description="Buat dan kelola promo koin yang berlaku khusus per produk." />
+        <button onClick={() => { if (showForm) { handleCloseForm(); } else { setShowForm(true); } }} className={cn("flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all", showForm ? "bg-slate-200 text-slate-600 shadow-none" : "bg-brand text-ink shadow-indigo-200 dark:shadow-none hover:shadow-indigo-300 dark:shadow-none")}>
           {showForm ? <><X size={16}/> Tutup</> : <><Plus size={16}/> Buat Promo Baru</>}
         </button>
       </div>
@@ -335,16 +328,16 @@ export default function ProductPromoManagement() {
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label:'Total Promo Aktif', value: activeCount, icon:<Gift size={20}/>, color:'from-indigo-500 to-violet-500', shadow:'shadow-indigo-200 dark:shadow-none' },
-          { label:'Koin Beredar', value: totalCoinsCirculating.toLocaleString(), icon:<Coins size={20}/>, color:'from-amber-400 to-orange-500', shadow:'shadow-amber-200 dark:shadow-none' },
-          { label:'Total Penukaran', value: transactions.filter(t=>t.type==='redeem').length, icon:<Tag size={20}/>, color:'from-emerald-500 to-teal-500', shadow:'shadow-emerald-200 dark:shadow-none' },
-          { label:'Koin Ditukar', value: totalRedeemed.toLocaleString(), icon:<TrendingUp size={20}/>, color:'from-rose-400 to-pink-500', shadow:'shadow-rose-200 dark:shadow-none' },
+          { label:'Total Promo Aktif', value: activeCount, icon:<Gift size={20}/> },
+          { label:'Koin Beredar', value: totalCoinsCirculating.toLocaleString(), icon:<Coins size={20}/> },
+          { label:'Total Penukaran', value: transactions.filter(t=>t.type==='redeem').length, icon:<Tag size={20}/> },
+          { label:'Koin Ditukar', value: totalRedeemed.toLocaleString(), icon:<TrendingUp size={20}/> },
         ].map((s,i) => (
           <motion.div key={s.label} initial={{opacity:0,y:15}} animate={{opacity:1,y:0}} transition={{delay:i*0.08}} className="bg-white rounded-2xl border border-slate-100 p-5 flex items-center gap-4 shadow-sm hover:shadow-md transition-shadow">
-            <div className={cn("p-3 rounded-xl bg-gradient-to-br text-white shadow-lg", s.color, s.shadow)}>{s.icon}</div>
+            <div className={cn('p-3 rounded-xl', ['bg-brand text-ink', 'bg-graphite text-white', 'bg-brand-blue text-white'][i % 3])}>{s.icon}</div>
             <div>
               <p className="text-xl font-bold text-slate-900">{s.value}</p>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{s.label}</p>
+              <p className="text-[11px] font-bold text-slate-400">{s.label}</p>
             </div>
           </motion.div>
         ))}
@@ -362,7 +355,7 @@ export default function ProductPromoManagement() {
               <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Pilih Produk */}
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <label className="text-[11px] font-bold text-slate-400">
                     Pilih Produk {form.discount_type === 'free_item' ? '(Yang Digratiskan)' : ''} *
                   </label>
                   <select
@@ -382,7 +375,7 @@ export default function ProductPromoManagement() {
 
                 {/* Judul Promo */}
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Judul Promo *</label>
+                  <label className="text-[11px] font-bold text-slate-400">Judul Promo *</label>
                   <input
                     required
                     value={form.title}
@@ -394,7 +387,7 @@ export default function ProductPromoManagement() {
 
                 {/* Deskripsi */}
                 <div className="md:col-span-2 space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Deskripsi</label>
+                  <label className="text-[11px] font-bold text-slate-400">Deskripsi</label>
                   <textarea
                     value={form.description}
                     onChange={e => setForm({ ...form, description: e.target.value })}
@@ -406,7 +399,7 @@ export default function ProductPromoManagement() {
 
                 {/* Biaya Koin */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Biaya Koin *</label>
+                  <label className="text-[11px] font-bold text-slate-400">Biaya Koin *</label>
                   <div className="relative">
                     <Coins size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-amber-400" />
                     <input
@@ -423,7 +416,7 @@ export default function ProductPromoManagement() {
 
                 {/* Tipe Diskon */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tipe Diskon</label>
+                  <label className="text-[11px] font-bold text-slate-400">Tipe Diskon</label>
                   <div className="flex gap-2">
                     {(['percentage', 'fixed', 'free_item'] as const).map(t => (
                       <button
@@ -445,7 +438,7 @@ export default function ProductPromoManagement() {
 
                 {/* Nilai Diskon / Item Gratis */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                  <label className="text-[11px] font-bold text-slate-400">
                     {form.discount_type === 'free_item' ? 'Item Gratis *' : 'Nilai Diskon *'}
                   </label>
                   <div className="relative">
@@ -485,7 +478,7 @@ export default function ProductPromoManagement() {
 
                 {/* Min Order */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Min. Order (Rp)</label>
+                  <label className="text-[11px] font-bold text-slate-400">Min. Order (Rp)</label>
                   <input
                     type="number"
                     min={0}
@@ -497,7 +490,7 @@ export default function ProductPromoManagement() {
 
                 {/* Kuota Penukaran */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Kuota Penukaran</label>
+                  <label className="text-[11px] font-bold text-slate-400">Kuota Penukaran</label>
                   <input
                     type="number"
                     min={1}
@@ -509,7 +502,7 @@ export default function ProductPromoManagement() {
 
                 {/* Berlaku Sampai */}
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Berlaku Sampai</label>
+                  <label className="text-[11px] font-bold text-slate-400">Berlaku Sampai</label>
                   <input
                     type="date"
                     value={form.valid_until}
@@ -520,7 +513,7 @@ export default function ProductPromoManagement() {
 
                 {/* Gambar Promo */}
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Gambar Promo (Upload)</label>
+                  <label className="text-[11px] font-bold text-slate-400">Gambar Promo (Upload)</label>
                   <div
                     className="border-2 border-dashed border-slate-200 rounded-xl p-4 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-55 hover:bg-slate-50 transition-colors"
                     onClick={() => fileInputRef.current?.click()}
@@ -545,7 +538,7 @@ export default function ProductPromoManagement() {
                   <button
                     type="submit"
                     disabled={isUploading}
-                    className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-violet-600 text-white rounded-xl text-sm font-bold hover:from-indigo-700 hover:to-violet-750 transition-all shadow-lg shadow-indigo-200 dark:shadow-none flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="w-full py-3.5 bg-brand text-ink rounded-xl text-sm font-bold hover:bg-indigo-400 transition-all dark:shadow-none flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
                   >
                     <Coins size={16} /> {isUploading ? 'Menyimpan...' : (editingPromo ? 'Simpan Perubahan' : 'Simpan Promo')}
                   </button>
@@ -564,7 +557,7 @@ export default function ProductPromoManagement() {
               <h3 className="font-bold text-slate-900 flex items-center gap-2"><Tag size={16} className="text-indigo-500"/> Daftar Promo Produk</h3>
               <div className="flex gap-1.5">
                 {([['all','Semua'],['active','Aktif'],['inactive','Nonaktif']] as const).map(([k,l])=>(
-                  <button key={k} onClick={()=>setFilter(k)} className={cn("px-3 py-1.5 rounded-lg text-[10px] font-bold border transition-all", filter===k ? "bg-indigo-500 text-white border-indigo-500" : "bg-white text-slate-500 border-slate-200")}>
+                  <button key={k} onClick={()=>setFilter(k)} className={cn("px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-all", filter===k ? "bg-brand text-ink border-indigo-500" : "bg-white text-slate-500 border-slate-200")}>
                     {l}
                   </button>
                 ))}
@@ -585,23 +578,23 @@ export default function ProductPromoManagement() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <h4 className="text-sm font-bold text-slate-900 truncate">{p.title}</h4>
-                        <span className={cn("text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border", p.is_active ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-slate-100 text-slate-400 border-slate-200")}>
+                        <span className={cn("text-[11px] font-semibold capitalize px-2 py-0.5 rounded-full border", p.is_active ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-slate-100 text-slate-400 border-slate-200")}>
                           {p.is_active ? '● Aktif' : '○ Nonaktif'}
                         </span>
-                        {isExpired(p.valid_until) && <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-50 text-rose-500 border border-rose-200">Kedaluwarsa</span>}
+                        {isExpired(p.valid_until) && <span className="text-[11px] font-semibold capitalize px-2 py-0.5 rounded-full bg-rose-50 text-rose-500 border border-rose-200">Kedaluwarsa</span>}
                       </div>
                       <p className="text-xs text-slate-500 line-clamp-1 mb-2">{p.description}</p>
                       <div className="flex items-center gap-3 flex-wrap">
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">
                           <Coins size={10}/> {p.coin_cost} Koin
                         </span>
-                        <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
                           {p.discount_type==='percentage' ? `${p.discount_value}%` : p.discount_type==='fixed' ? `Rp ${p.discount_value.toLocaleString()}` : (p.required_item_name ? `Beli ${p.required_item_name} Gratis ${p.free_item_name}` : `Gratis ${p.free_item_name}`)}
                         </span>
-                        <span className="text-[10px] font-semibold text-slate-400">
+                        <span className="text-[11px] font-semibold text-slate-400">
                           {p.used_count}/{p.max_usage} dipakai
                         </span>
-                        <span className="text-[10px] text-slate-400">s/d {fmtDate(p.valid_until)}</span>
+                        <span className="text-[11px] text-slate-400">s/d {fmtDate(p.valid_until)}</span>
                       </div>
                       {/* Usage bar */}
                       <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden w-full max-w-[200px]">
@@ -640,9 +633,9 @@ export default function ProductPromoManagement() {
             {selectedUser && (
               <div className="space-y-3">
                 {/* User coin display */}
-                <div className="bg-gradient-to-br from-indigo-500 to-violet-600 rounded-xl p-4 text-white">
-                  <p className="text-[10px] font-bold uppercase tracking-widest opacity-80">Saldo Koin</p>
-                  <p className="text-2xl font-black">{users.find(u=>u.id===selectedUser)?.coin_balance.toLocaleString() || 0} <span className="text-sm font-bold opacity-77 opacity-80">koin</span></p>
+                <div className="bg-graphite rounded-xl p-4 text-white">
+                  <p className="text-[11px] font-bold opacity-80">Saldo Koin</p>
+                  <p className="text-2xl font-bold">{users.find(u=>u.id===selectedUser)?.coin_balance.toLocaleString() || 0} <span className="text-sm font-bold opacity-77 opacity-80">koin</span></p>
                 </div>
 
                 {recs.length === 0 && <p className="text-xs text-slate-400 text-center py-4">Tidak ada promo tersedia</p>}
@@ -650,14 +643,14 @@ export default function ProductPromoManagement() {
                   <div key={r.id} className={cn("border rounded-xl p-3 transition-all", r.can_redeem ? "border-emerald-200 bg-emerald-50/30" : "border-slate-100")}>
                     <div className="flex items-center justify-between mb-1">
                       <h4 className="text-xs font-bold text-slate-800 truncate flex-1">{r.title}</h4>
-                      <span className={cn("text-[9px] font-black px-2 py-0.5 rounded-full ml-2", r.can_redeem ? "bg-emerald-100 text-emerald-600" : "bg-slate-100 text-slate-400")}>
+                      <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full ml-2", r.can_redeem ? "bg-emerald-100 text-emerald-600" : "bg-slate-100 text-slate-400")}>
                         {r.can_redeem ? '✓ Bisa Tukar' : r.is_out_of_stock ? 'Stok Habis' : `Kurang ${r.coins_needed}`}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="text-[10px] font-bold text-amber-600"><Coins size={10} className="inline mr-0.5"/>{r.coin_cost}</span>
-                      <span className="text-[10px] text-slate-400">•</span>
-                      <span className="text-[10px] text-slate-500">{r.discount_type==='percentage' ? `${r.discount_value}% off` : r.discount_type==='fixed' ? `Rp ${r.discount_value.toLocaleString()}` : (r.required_item_name ? `Beli ${r.required_item_name} Gratis ${r.free_item_name}` : `Gratis ${r.free_item_name}`)}</span>
+                      <span className="text-[11px] font-bold text-amber-600"><Coins size={10} className="inline mr-0.5"/>{r.coin_cost}</span>
+                      <span className="text-[11px] text-slate-400">•</span>
+                      <span className="text-[11px] text-slate-500">{r.discount_type==='percentage' ? `${r.discount_value}% off` : r.discount_type==='fixed' ? `Rp ${r.discount_value.toLocaleString()}` : (r.required_item_name ? `Beli ${r.required_item_name} Gratis ${r.free_item_name}` : `Gratis ${r.free_item_name}`)}</span>
                     </div>
                     {/* Progress bar */}
                     <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
@@ -685,13 +678,13 @@ export default function ProductPromoManagement() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold text-slate-700 truncate">{tx.user_name}</p>
-                    <p className="text-[10px] text-slate-400 truncate">{tx.description}</p>
+                    <p className="text-[11px] text-slate-400 truncate">{tx.description}</p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className={cn("text-xs font-bold", tx.type==='earn' ? "text-emerald-600" : "text-rose-500")}>
                       {tx.type==='earn' ? '+' : '-'}{tx.amount}
                     </p>
-                    <p className="text-[9px] text-slate-400">{new Date(tx.created_at).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit'})}</p>
+                    <p className="text-[11px] text-slate-400">{new Date(tx.created_at).toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit'})}</p>
                   </div>
                 </div>
               ))}
