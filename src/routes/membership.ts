@@ -672,6 +672,8 @@ loyaltyStaffRouter.get("/members/:userId/active-vouchers", requirePosLookupStaff
 loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async (req: Request, res: Response) => {
   const connection = await db.getConnection();
   let committedUser: any = null;
+  // Dipakai lagi setelah transaksi selesai (email aktivasi dan respons ke kasir).
+  let temporaryPassword = "";
   try {
     const nama = String(req.body?.nama || req.body?.name || "").trim();
     const normalizedEmail = normalizeEmail(req.body?.email);
@@ -718,7 +720,7 @@ loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async 
     }
 
     const newId = `u-${Date.now()}`;
-    const temporaryPassword = generateTemporaryPassword();
+    temporaryPassword = generateTemporaryPassword();
     const hashedPassword = await hashPassword(temporaryPassword);
     const resolvedNim = nim || phone || newId;
 

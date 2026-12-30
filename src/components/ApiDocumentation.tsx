@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PageHeading from './PageHeading';
 import {
   AlertCircle,
   Check,
@@ -139,10 +140,7 @@ export default function ApiDocumentation() {
 
   return (
     <div className="space-y-8 pb-12">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">API & Integrasi</h2>
-        <p className="text-slate-500 dark:text-slate-400">Buat credential terpisah untuk setiap sistem mitra. Key lengkap hanya ditampilkan sekali.</p>
-      </div>
+      <PageHeading icon={Webhook} tone="ink" title="API & Integrasi" description="Buat credential terpisah untuk setiap sistem mitra. Key lengkap hanya ditampilkan sekali." />
 
       {(error || message) && (
         <div className={`rounded-xl border p-4 flex gap-3 ${error ? 'bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-400' : 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-400'}`}>
@@ -193,7 +191,7 @@ export default function ApiDocumentation() {
               <Lock size={17} className="absolute left-3 top-3.5 text-slate-400" />
               <input type="password" value={password} onChange={event => setPassword(event.target.value)} placeholder="Password Super Admin" className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-10 pr-4 py-3 text-sm dark:text-white" required />
             </div>
-            <button disabled={submitting || scopes.length === 0} className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold py-3 flex items-center justify-center gap-2">
+            <button disabled={submitting || scopes.length === 0} className="w-full rounded-xl bg-brand hover:bg-indigo-400 disabled:opacity-50 text-ink font-bold py-3 flex items-center justify-center gap-2">
               <Key size={18} /> {submitting ? 'Membuat...' : 'Generate API Key'}
             </button>
           </div>
@@ -233,7 +231,7 @@ export default function ApiDocumentation() {
       </section>
 
       <AnimatePresence>
-        {oneTimeKey && <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" /><motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl"><div className="flex justify-between gap-4"><div><h3 className="text-xl font-bold dark:text-white">Simpan API Key Sekarang</h3><p className="text-sm text-amber-600 mt-1">Key lengkap hanya ditampilkan sekali dan tidak dapat dipulihkan.</p></div><button onClick={() => setOneTimeKey('')}><X size={20} /></button></div><div className="mt-5 flex gap-2 bg-slate-950 rounded-xl p-3"><code className="text-emerald-400 text-xs flex-1 break-all">{oneTimeKey}</code><button onClick={() => copyText('secret', oneTimeKey)} className="text-white p-2">{copied === 'secret' ? <Check size={18} /> : <Copy size={18} />}</button></div><button onClick={() => setOneTimeKey('')} className="mt-5 w-full bg-indigo-600 text-white rounded-xl py-3 font-bold">Saya Sudah Menyimpan Key</button></motion.div></div>}
+        {oneTimeKey && <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" /><motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl"><div className="flex justify-between gap-4"><div><h3 className="text-xl font-bold dark:text-white">Simpan API Key Sekarang</h3><p className="text-sm text-amber-600 mt-1">Key lengkap hanya ditampilkan sekali dan tidak dapat dipulihkan.</p></div><button onClick={() => setOneTimeKey('')}><X size={20} /></button></div><div className="mt-5 flex gap-2 bg-slate-950 rounded-xl p-3"><code className="text-emerald-400 text-xs flex-1 break-all">{oneTimeKey}</code><button onClick={() => copyText('secret', oneTimeKey)} className="text-white p-2">{copied === 'secret' ? <Check size={18} /> : <Copy size={18} />}</button></div><button onClick={() => setOneTimeKey('')} className="mt-5 w-full bg-brand text-ink rounded-xl py-3 font-bold">Saya Sudah Menyimpan Key</button></motion.div></div>}
 
         {pendingAction && <div className="fixed inset-0 z-50 flex items-center justify-center p-4"><motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => !submitting && setPendingAction(null)} /><motion.form onSubmit={submitKeyAction} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-6 shadow-2xl"><h3 className="text-xl font-bold dark:text-white">{pendingAction.type === 'regenerate' ? 'Regenerasi' : 'Cabut'} “{pendingAction.key.name}”?</h3><p className="text-sm text-slate-500 mt-2">Masukkan password Super Admin. {pendingAction.type === 'regenerate' ? 'Key lama akan langsung tidak berlaku.' : 'Integrasi ini akan langsung kehilangan akses.'}</p><input type="password" value={actionPassword} onChange={event => setActionPassword(event.target.value)} placeholder="Password Super Admin" autoFocus required className="mt-5 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-3 text-sm dark:text-white" /><div className="flex gap-3 mt-5"><button type="button" onClick={() => setPendingAction(null)} className="flex-1 bg-slate-100 dark:bg-slate-800 rounded-xl py-3 font-bold">Batal</button><button disabled={submitting} className={`flex-1 text-white rounded-xl py-3 font-bold ${pendingAction.type === 'regenerate' ? 'bg-amber-600' : 'bg-rose-600'}`}>{submitting ? 'Memproses...' : 'Konfirmasi'}</button></div></motion.form></div>}
       </AnimatePresence>

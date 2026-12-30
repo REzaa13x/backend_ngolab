@@ -1,4 +1,5 @@
 import { formatWibTimestamp, wibDateKey, parseHistoryTimestamp, matchesHistoryPeriod, historyPeriodLabel, historyPeriodRange, type HistoryPeriod } from '../lib/salesHistoryPeriod';
+import PageHeading from './PageHeading';
 import React, { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -392,23 +393,23 @@ export default function OrderManagement() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-black tracking-tight text-slate-900">
-            Verifikasi Transaksi {
-              sourceFilter === 'all' ? '(Semua)' : 
-              sourceFilter === 'ngolab' ? '(Gesture Eats)' : 
-              sourceFilter === 'coworking' ? '(Coworking)' : 
-              sourceFilter === 'smart_tag_qr' ? '(Smart Tag)' : 
-              '(Manual)'
-            }
-          </h2>
-        </div>
-        <div className="flex items-center gap-3">
+        <PageHeading
+          icon={ShoppingBag}
+          title="Verifikasi Transaksi"
+          description={`Sumber: ${
+            sourceFilter === 'all' ? 'semua' :
+            sourceFilter === 'ngolab' ? 'Gesture Eats' :
+            sourceFilter === 'coworking' ? 'Coworking' :
+            sourceFilter === 'smart_tag_qr' ? 'Smart Tag' :
+            'Manual'
+          }`}
+        />
+        <div className="flex flex-wrap items-center gap-3">
           <button 
             onClick={completeAll}
             disabled={completingAll || loading}
             title="Selesaikan semua pesanan lunas yang masih berjalan"
-            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-200 dark:shadow-none disabled:opacity-50 disabled:shadow-none"
+            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-all dark:shadow-none disabled:opacity-50 disabled:shadow-none"
           >
             {completingAll ? <RefreshCw size={14} className="animate-spin" /> : <CheckCheck size={14} />}
             Selesaikan Semua
@@ -416,7 +417,7 @@ export default function OrderManagement() {
           <button 
             onClick={exportToPDF}
             disabled={isExporting || filteredOrders.length === 0}
-            className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg shadow-slate-200 dark:shadow-none disabled:opacity-50 disabled:shadow-none"
+            className="flex items-center gap-2 px-4 py-2.5 bg-graphite text-white rounded-xl text-xs font-semibold hover:bg-graphite-dark transition-all dark:shadow-none disabled:opacity-50 disabled:shadow-none"
           >
             {isExporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
             Cetak PDF
@@ -424,8 +425,8 @@ export default function OrderManagement() {
           <div className="flex bg-white border border-slate-100 rounded-xl px-4 py-2 items-center gap-3 shadow-sm">
              <div className="flex items-center gap-2">
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Status Gateway:</span>
-                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Online</span>
+                <span className="text-[11px] font-semibold capitalize text-slate-400">Status Gateway:</span>
+                <span className="text-[11px] font-semibold capitalize text-emerald-600">Online</span>
              </div>
           </div>
           <button 
@@ -463,15 +464,15 @@ export default function OrderManagement() {
                      key={s.id}
                      onClick={() => setSourceFilter(s.id)}
                      className={cn(
-                       "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                       "px-4 py-2 rounded-xl text-[11px] font-semibold transition-all",
                        sourceFilter === s.id 
                          ? s.id === 'ngolab' 
-                           ? "bg-orange-600 text-white shadow-md shadow-orange-200 dark:shadow-none"
+                           ? "bg-brand text-ink shadow-md shadow-indigo-200 dark:shadow-none"
                            : s.id === 'coworking'
                              ? "bg-blue-600 text-white shadow-md shadow-blue-200 dark:shadow-none"
                              : s.id === 'smart_tag_qr'
                                ? "bg-purple-600 text-white shadow-md shadow-purple-200 dark:shadow-none"
-                               : "bg-slate-900 text-white shadow-md"
+                               : "bg-graphite text-white shadow-md"
                          : "text-slate-500 hover:bg-slate-50"
                      )}
                    >
@@ -492,9 +493,9 @@ export default function OrderManagement() {
                      key={p.id}
                      onClick={() => setPeriod(p.id as any)}
                      className={cn(
-                       "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                       "px-4 py-2 rounded-xl text-[11px] font-semibold transition-all",
                        period === p.id 
-                         ? "bg-slate-900 text-white shadow-md" 
+                         ? "bg-graphite text-white shadow-md" 
                          : "text-slate-500 hover:bg-slate-50"
                      )}
                    >
@@ -510,12 +511,12 @@ export default function OrderManagement() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <CalendarDays size={16} className="text-indigo-600" />
-              <span className="text-xs font-black uppercase tracking-widest text-slate-500">Periode transaksi</span>
+              <span className="text-xs font-semibold capitalize text-slate-500">Periode transaksi</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div role="group" aria-label="Periode transaksi" className="flex p-1 bg-slate-100 rounded-xl overflow-x-auto">
                 {([['semua', 'Semua'], ['hari', 'Harian'], ['minggu', 'Mingguan'], ['bulan', 'Bulanan'], ['tahun', 'Tahunan'], ['rentang', 'Rentang']] as [HistoryPeriod, string][]).map(([value, label]) => (
-                  <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)} className={cn('px-3 py-2 rounded-lg text-[10px] font-black uppercase whitespace-nowrap', period === value ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400')}>{label}</button>
+                  <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)} className={cn('px-3 py-2 rounded-lg text-[11px] font-semibold whitespace-nowrap', period === value ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400')}>{label}</button>
                 ))}
               </div>
               <label className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
@@ -531,7 +532,7 @@ export default function OrderManagement() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-black uppercase tracking-widest">{historyPeriodLabel(period, selectedDate, rangeEnd)}</span>
+            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold capitalize">{historyPeriodLabel(period, selectedDate, rangeEnd)}</span>
             <span className="text-slate-500 font-bold">{filteredOrders.length} pesanan · Total Rp {filteredOrders.reduce((sum, o) => sum + (Number(o.total_price) || 0), 0).toLocaleString('id-ID')}</span>
             {period === 'rentang' && historyPeriodRange(period, selectedDate, rangeEnd) && (
               <span className="text-slate-400 font-medium">{historyPeriodRange(period, selectedDate, rangeEnd)!.start} → {historyPeriodRange(period, selectedDate, rangeEnd)!.end} (WIB)</span>
@@ -543,7 +544,7 @@ export default function OrderManagement() {
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300  dark: text-[10px] uppercase tracking-widest  font-black border-b border-slate-50">
+              <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300 dark: text-[11px] font-semibold border-b border-slate-50">
                 <th className="px-6 py-5">Pesanan &amp; Barang</th>
                 <th className="px-6 py-5">Info Bayar</th>
                 <th className="px-6 py-5 text-right">Total</th>
@@ -556,7 +557,7 @@ export default function OrderManagement() {
               {loading && orders.length === 0 ? (
                 <tr>
                    <td colSpan={6} className="px-6 py-20 text-center">
-                      <div className="inline-flex items-center gap-3 px-6 py-3 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse">
+                      <div className="inline-flex items-center gap-3 px-6 py-3 bg-indigo-50 text-indigo-600 rounded-full text-[11px] font-semibold animate-pulse">
                          <RefreshCw size={14} className="animate-spin" /> Mengambil Data...
                       </div>
                    </td>
@@ -574,28 +575,28 @@ export default function OrderManagement() {
                 <tr key={order.id} className="hover:bg-slate-50/30 transition-colors group align-top">
                   <td className="px-6 py-5">
                     <div className="flex flex-col max-w-[280px]">
-                      <span className="text-sm font-black text-slate-900 leading-none">{order.invoice_number}</span>
+                      <span className="text-sm font-bold text-slate-900 leading-none">{order.invoice_number}</span>
                       <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                        <span className="text-[9px] text-indigo-600 font-black uppercase tracking-widest leading-none">
+                        <span className="text-[11px] text-indigo-600 font-semibold capitalize leading-none">
                           {order.customer_name}
                         </span>
-                        <span className="text-[9px] bg-slate-100 text-slate-400 px-1 py-0.5 rounded leading-none">
+                        <span className="text-[11px] bg-slate-100 text-slate-400 px-1 py-0.5 rounded leading-none">
                           ID:{order.user_id || 'Tamu'}
                         </span>
                         {order.external_id === 'MANUAL' ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-widest leading-none bg-slate-100 text-slate-600 border border-slate-200">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded font-semibold capitalize leading-none bg-slate-100 text-slate-600 border border-slate-200">
                             Manual ({order.source})
                           </span>
                         ) : order.source === 'ngolab' ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-widest leading-none bg-orange-50 text-orange-600">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded font-semibold capitalize leading-none bg-orange-50 text-orange-600">
                             Gesture Eats
                           </span>
                         ) : order.source === 'coworking' ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-widest leading-none bg-blue-50 text-blue-700 border border-blue-100">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded font-semibold capitalize leading-none bg-blue-50 text-blue-700 border border-blue-100">
                             Coworking
                           </span>
                         ) : (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-black uppercase tracking-widest leading-none bg-purple-50 text-purple-600">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded font-semibold capitalize leading-none bg-purple-50 text-purple-600">
                             Smart Tag
                           </span>
                         )}
@@ -620,7 +621,7 @@ export default function OrderManagement() {
                             </span>
                           </div>
                         )) : (
-                          <span className="text-[10px] text-slate-300 italic">Tanpa rincian item</span>
+                          <span className="text-[11px] text-slate-300 italic">Tanpa rincian item</span>
                         )}
                       </div>
                     </div>
@@ -633,19 +634,19 @@ export default function OrderManagement() {
                           <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
                         )}
                       </div>
-                      <span className="text-[10px] text-slate-400 font-medium">
+                      <span className="text-[11px] text-slate-400 font-medium">
                         {formatWibTimestamp(order.created_at, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' WIB'}
                       </span>
-                      <span className="text-[9px] text-slate-300 font-bold mt-0.5">{order.external_id || '-'}</span>
+                      <span className="text-[11px] text-slate-300 font-bold mt-0.5">{order.external_id || '-'}</span>
                     </div>
                   </td>
                   <td className="px-6 py-5 text-right">
-                    <span className="text-sm font-black text-slate-900">Rp {(order.total_price || 0).toLocaleString()}</span>
+                    <span className="text-sm font-bold text-slate-900 whitespace-nowrap">Rp {(order.total_price || 0).toLocaleString()}</span>
                   </td>
                   {/* KOLOM STATUS (Read Only) */}
                   <td className="px-6 py-5 text-center">
                     <span className={cn(
-                      "px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest inline-flex items-center gap-1.5",
+                      "px-3 py-1.5 rounded-lg text-[11px] font-semibold capitalize inline-flex items-center gap-1.5",
                       order.payment_status === 'lunas'
                         ? "bg-emerald-50 text-emerald-600 border border-emerald-200"
                         : order.payment_status === 'pending_verifikasi'
@@ -663,14 +664,14 @@ export default function OrderManagement() {
                       {canManagePayments ? (order.payment_status === 'lunas' ? (
                         <button
                           onClick={() => updatePaymentStatus(order.id, 'belum_bayar')}
-                          className="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-rose-100 transition-all shadow-sm flex items-center gap-1.5"
+                          className="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-[11px] font-semibold hover:bg-rose-100 transition-all shadow-sm flex items-center gap-1.5"
                         >
                           <Minus size={12} /> Set Belum Bayar
                         </button>
                       ) : (
                         <button
                           onClick={() => updatePaymentStatus(order.id, 'lunas')}
-                          className="px-3 py-2 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-100 transition-all shadow-sm flex items-center gap-1.5"
+                          className="px-3 py-2 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-xl text-[11px] font-semibold hover:bg-emerald-100 transition-all shadow-sm flex items-center gap-1.5"
                         >
                           <Check size={12} /> Set Lunas
                         </button>
@@ -682,7 +683,7 @@ export default function OrderManagement() {
                     <div className="flex items-center justify-end gap-2">
                        <button 
                          onClick={() => setSelectedOrder(order)}
-                         className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-indigo-100 transition-all flex items-center gap-1"
+                         className="px-3 py-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-[11px] font-semibold hover:bg-indigo-100 transition-all flex items-center gap-1"
                        >
                          <Receipt size={12} /> Lihat Struk
                        </button>
@@ -713,7 +714,7 @@ export default function OrderManagement() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white w-full max-w-sm rounded-[2rem] overflow-hidden shadow-2xl relative flex flex-col"
+              className="bg-white w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl relative flex flex-col"
             >
               {/* Receipt Header Paper Pattern */}
               <div className="absolute top-0 left-0 right-0 h-4 bg-white z-10" style={{ 
@@ -726,49 +727,49 @@ export default function OrderManagement() {
                 <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mb-4">
                   <CheckCircle2 size={32} />
                 </div>
-                <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Kwitansi Digital</h3>
-                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Status: {(selectedOrder.payment_status || 'belum_bayar').replace('_', ' ')}</p>
+                <h3 className="text-xl font-semibold text-slate-900">Kwitansi Digital</h3>
+                <p className="text-xs text-slate-400 font-bold mt-1">Status: {(selectedOrder.payment_status || 'belum_bayar').replace('_', ' ')}</p>
               </div>
 
               <div className="px-8 space-y-4">
                  <div className="border-t border-dashed border-slate-200 pt-4 flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Pelanggan</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Pelanggan</span>
                     <span className="text-sm font-bold text-slate-900">{selectedOrder.customer_name}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Metode</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Metode</span>
                     <span className="text-sm font-bold text-indigo-600">{selectedOrder.payment_method}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Waktu</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Waktu</span>
                     <span className="text-[11px] font-bold text-slate-700">{formatWibTimestamp(selectedOrder.created_at) + ' WIB'}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">No. Faktur</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">No. Faktur</span>
                     <span className="text-[11px] font-mono font-bold text-slate-900">{selectedOrder.invoice_number}</span>
                  </div>
                  
                  <div className="border-t border-dashed border-slate-200 pt-4">
-                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-2">Item Pesanan:</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize block mb-2">Item Pesanan:</span>
                     <div className="space-y-2">
                        {selectedOrder.items?.map((item, idx) => (
                           <div key={idx} className="flex justify-between text-[11px]">
                              <span className="text-slate-600 font-bold">{item.quantity}x {item.name}</span>
-                             <span className="text-slate-900 font-black">Rp {(item.price * item.quantity).toLocaleString()}</span>
+                             <span className="text-slate-900 font-bold">Rp {(item.price * item.quantity).toLocaleString()}</span>
                           </div>
                        ))}
                     </div>
                  </div>
 
                  <div className="border-t-2 border-slate-900 pt-4 flex justify-between items-center">
-                    <span className="text-[13px] font-black text-slate-900 uppercase">Total Bayar</span>
-                    <span className="text-lg font-black text-slate-900">Rp {(selectedOrder.total_price || 0).toLocaleString()}</span>
+                    <span className="text-[13px] font-semibold text-slate-900 capitalize">Total Bayar</span>
+                    <span className="text-lg font-bold text-slate-900">Rp {(selectedOrder.total_price || 0).toLocaleString()}</span>
                  </div>
 
                  {/* Bukti Bayar Image Preview */}
                  {canManagePayments && selectedOrder.payment_proof && (
                     <div className="pt-4 animate-in slide-in-from-bottom-2 duration-500">
-                       <span className="text-[10px] font-black text-slate-400 uppercase block mb-2">Lampiran Bukti:</span>
+                       <span className="text-[11px] font-semibold text-slate-400 capitalize block mb-2">Lampiran Bukti:</span>
                        <PaymentProofPreview url={selectedOrder.payment_proof} />
                     </div>
                  )}
@@ -779,13 +780,13 @@ export default function OrderManagement() {
                   <div className="flex gap-2">
                     <button 
                       onClick={() => verifyPayment(selectedOrder.id)}
-                      className="flex-1 bg-emerald-600 text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 dark:shadow-none"
+                      className="flex-1 bg-emerald-600 text-white py-3 rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-all dark:shadow-none"
                     >
                       Terima & Proses
                     </button>
                     <button 
                       onClick={() => rejectOrder(selectedOrder.id)}
-                      className="px-4 bg-rose-50 text-rose-600 py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-rose-100 transition-all"
+                      className="px-4 bg-rose-50 text-rose-600 py-3 rounded-xl text-xs font-semibold hover:bg-rose-100 transition-all"
                     >
                       Tolak
                     </button>
@@ -793,7 +794,7 @@ export default function OrderManagement() {
                 ) : (
                   <button 
                     disabled
-                    className="w-full bg-slate-100 text-slate-400 py-3 rounded-xl text-xs font-black uppercase tracking-widest italic"
+                    className="w-full bg-slate-100 text-slate-400 py-3 rounded-xl text-xs font-semibold italic"
                   >
                     {canManagePayments ? 'Sudah Terverifikasi' : 'Hanya Kasir/Admin yang dapat memverifikasi'}
                   </button>
@@ -806,14 +807,14 @@ export default function OrderManagement() {
                       alert('Popup diblokir browser. Izinkan popup untuk mencetak struk.');
                     }
                   }}
-                  className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-slate-200 dark:shadow-none"
+                  className="w-full bg-graphite text-white py-3 rounded-xl text-xs font-semibold hover:bg-graphite-dark transition-all flex items-center justify-center gap-2 dark:shadow-none"
                 >
                   <Printer size={14} /> Cetak Struk
                 </button>
 
                 <button 
                   onClick={() => setSelectedOrder(null)}
-                  className="w-full text-slate-400 py-2 text-[10px] font-black uppercase tracking-widest hover:text-slate-600 transition-colors"
+                  className="w-full text-slate-400 py-2 text-[11px] font-semibold hover:text-slate-600 transition-colors"
                 >
                   Tutup Detail
                 </button>

@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { db } from "../db/db.js";
 import { requireRoles } from '../middleware/authSession.js';
+import { broadcastVisibleSql } from '../lib/productBroadcast.js';
 
 const router = Router();
 const requireDigitalBoardAdmin = requireRoles('Super Admin');
@@ -50,7 +51,7 @@ router.get("/media", async (req: Request, res: Response) => {
     const { status } = req.query; // 'active' | 'inactive' | undefined (semua)
     let sql = "SELECT * FROM media_files";
     const params: any[] = [];
-    if (status === "active") { sql += " WHERE is_active = 1"; }
+    if (status === "active") { sql += ` WHERE is_active = 1 AND ${broadcastVisibleSql('media_files')}`; }
     else if (status === "inactive") { sql += " WHERE is_active = 0"; }
     // Tanpa filter = tampilkan semua (aktif & non-aktif)
     sql += " ORDER BY is_active DESC, created_at DESC";
@@ -499,6 +500,8 @@ router.get("/now-playing/:screenId", async (req: Request, res: Response) => {
          AND (s.start_date IS NULL OR s.start_date <= ?)
          AND (s.end_date IS NULL OR s.end_date >= ?)
          AND s.days_of_week LIKE ?
+         AND EXISTS (SELECT 1 FROM playlist_items pi JOIN media_files m ON m.id = pi.media_id
+                     WHERE pi.playlist_id = p.id AND m.is_active = 1 AND ${broadcastVisibleSql('m')})
        ORDER BY s.priority DESC
        LIMIT 1`,
       [currentTime, currentDate, currentDate, `%"${currentDay}"%`]
@@ -527,7 +530,7 @@ router.get("/now-playing/:screenId", async (req: Request, res: Response) => {
               m.id as media_id, m.title, m.file_url, m.file_type, m.mime_type, m.thumbnail_url
        FROM playlist_items pi
        JOIN media_files m ON pi.media_id = m.id
-       WHERE pi.playlist_id = ? AND m.is_active = 1
+       WHERE pi.playlist_id = ? AND m.is_active = 1 AND ${broadcastVisibleSql('m')}
        ORDER BY pi.order_index ASC`,
       [playlistId]
     );

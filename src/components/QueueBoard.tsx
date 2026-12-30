@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { BellRing, CheckCircle2, Clock, Coffee, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, Volume2, VolumeX, Wifi, WifiOff } from 'lucide-react';
 
 export type OutletKey = 'ngolab' | 'coworking';
 
@@ -139,11 +139,9 @@ export default function QueueBoard() {
       {/* Header */}
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5 mb-8">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-md shadow-orange-500/20">
-            <Coffee className="w-7 h-7 text-white" />
-          </div>
+          <img src="/ngolab-logo.png" alt="Ngolab" className="w-14 h-14 rounded-2xl border border-slate-200" />
           <div>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900">
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
               Papan Antrean • {outlet === 'coworking' ? 'Coworking Space' : 'GeastEats Ngolab'}
             </h1>
             <p className="text-sm text-slate-500">
@@ -161,7 +159,7 @@ export default function QueueBoard() {
                 onClick={() => setOutlet(item)}
                 className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors ${
                   outlet === item
-                    ? 'bg-orange-500 text-white shadow-sm'
+                    ? 'bg-brand text-ink shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -189,7 +187,7 @@ export default function QueueBoard() {
           </button>
 
           <div className="text-right pl-2">
-            <div className="text-2xl font-black tabular-nums text-slate-900">
+            <div className="text-2xl font-bold tabular-nums text-slate-900">
               {now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
             </div>
             <div className="text-[11px] flex items-center justify-end gap-1.5">
@@ -219,7 +217,7 @@ export default function QueueBoard() {
                 <Clock className="w-6 h-6 text-amber-600" />
               </div>
               <div>
-                <h2 className="text-2xl font-extrabold text-amber-700">Sedang Disiapkan</h2>
+                <h2 className="text-2xl font-bold text-amber-700">Sedang Disiapkan</h2>
                 <p className="text-xs text-slate-500">Pesanan sedang diproses di dapur</p>
               </div>
             </div>
@@ -240,10 +238,10 @@ export default function QueueBoard() {
                   key={item.id}
                   className="rounded-2xl bg-amber-50/70 border border-amber-200 p-5 flex flex-col items-center justify-center text-center"
                 >
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                  <span className="text-xs font-semibold text-slate-500 mb-1">
                     {item.order_type || 'Dine In'}
                   </span>
-                  <div className="text-4xl font-black text-amber-700 tabular-nums">
+                  <div className="text-4xl font-bold text-amber-700 tabular-nums">
                     #{item.queue_number}
                   </div>
                   <div className="text-sm font-semibold text-slate-800 truncate w-full mt-2">
@@ -256,14 +254,14 @@ export default function QueueBoard() {
         </section>
 
         {/* Ready Column */}
-        <section className="rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-white border-2 border-emerald-400 p-6 lg:p-8 flex flex-col min-h-0 shadow-lg">
+        <section className="rounded-3xl bg-emerald-50 border-2 border-emerald-400 p-6 lg:p-8 flex flex-col min-h-0 shadow-lg">
           <div className="flex items-center justify-between border-b border-emerald-200 pb-4 mb-6">
             <div className="flex items-center gap-3">
               <div className="w-11 h-11 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center">
                 <BellRing className="w-6 h-6 text-emerald-600 animate-pulse" />
               </div>
               <div>
-                <h2 className="text-2xl font-extrabold text-emerald-800">Siap Diambil</h2>
+                <h2 className="text-2xl font-bold text-emerald-800">Siap Diambil</h2>
                 <p className="text-xs text-emerald-700">Silakan menuju konter pengambilan</p>
               </div>
             </div>
@@ -284,10 +282,10 @@ export default function QueueBoard() {
                   key={item.id}
                   className="rounded-2xl bg-emerald-50 border-2 border-emerald-400 p-6 flex flex-col items-center justify-center text-center shadow-md"
                 >
-                  <span className="text-xs font-bold uppercase tracking-widest text-emerald-700 mb-1">
+                  <span className="text-xs font-bold text-emerald-700 mb-1">
                     Siap Diambil
                   </span>
-                  <div className="text-5xl font-black text-emerald-800 tabular-nums">
+                  <div className="text-5xl font-bold text-emerald-800 tabular-nums">
                     #{item.queue_number}
                   </div>
                   <div className="text-base font-bold text-slate-900 truncate w-full mt-2">

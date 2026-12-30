@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PageHeading from './PageHeading';
 import { 
   ShieldCheck, 
   User, 
@@ -61,15 +62,9 @@ export default function AuditLogs() {
   return (
     <div className="space-y-6 animate-in fade-in duration-700">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-black tracking-tight text-slate-900 flex items-center gap-3">
-            <ShieldCheck className="text-indigo-600" size={28} />
-            Log Keamanan & Audit
-          </h2>
-          <p className="text-sm text-slate-500 font-medium tracking-tight">Rekam jejak aktivitas sistem dan integritas data (RBAC Implementation Compliance).</p>
-        </div>
+        <PageHeading icon={ShieldCheck} tone="ink" title="Log Keamanan & Audit" description="Rekam jejak aktivitas sistem dan integritas data." />
         <div className="flex items-center gap-3">
-           <div className="px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center gap-2 border border-emerald-100">
+           <div className="px-4 py-2 bg-emerald-50 text-emerald-600 rounded-xl text-[11px] font-semibold flex items-center gap-2 border border-emerald-100">
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Monitoring Aktif
            </div>
@@ -79,7 +74,7 @@ export default function AuditLogs() {
         </div>
       </div>
 
-      <div className="bg-white rounded-[2rem] border border-slate-100 shadow-xl overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden">
         <div className="p-6 border-b border-slate-50 bg-slate-50/30 flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
@@ -91,7 +86,7 @@ export default function AuditLogs() {
               className="w-full pl-12 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-4 focus:ring-indigo-500/10 transition-all"
             />
           </div>
-          <button className="px-6 py-2.5 bg-slate-900 text-white rounded-2xl text-xs font-black uppercase tracking-widest flex items-center gap-2 hover:bg-black transition-all">
+          <button className="px-6 py-2.5 bg-graphite text-white rounded-2xl text-xs font-semibold flex items-center gap-2 hover:bg-graphite-dark transition-all">
             <Filter size={14} /> Filter Lanjut
           </button>
         </div>
@@ -99,7 +94,7 @@ export default function AuditLogs() {
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300  dark: text-[10px] font-black uppercase tracking-widest  border-b border-slate-50">
+              <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300 dark: text-[11px] font-semibold border-b border-slate-50">
                 <th className="px-8 py-5">Waktu</th>
                 <th className="px-8 py-5">Pengguna / Aktor</th>
                 <th className="px-8 py-5">Aktivitas</th>
@@ -112,7 +107,7 @@ export default function AuditLogs() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-8 py-20 text-center">
-                    <div className="inline-flex items-center gap-3 px-6 py-3 bg-indigo-50 text-indigo-600 rounded-full animate-pulse text-[10px] font-black uppercase tracking-widest">
+                    <div className="inline-flex items-center gap-3 px-6 py-3 bg-indigo-50 text-indigo-600 rounded-full animate-pulse text-[11px] font-semibold">
                        <Zap size={14} className="animate-spin" /> Mengakses Brankas Log...
                     </div>
                   </td>
@@ -139,23 +134,23 @@ export default function AuditLogs() {
                         <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
                           <User size={14} />
                         </div>
-                        <span className="text-sm font-black text-slate-900">{log.user}</span>
+                        <span className="text-sm font-bold text-slate-900">{log.user}</span>
                       </div>
                     </td>
                     <td className="px-8 py-5 text-sm font-bold text-slate-600">
                       {log.action}
                     </td>
                     <td className="px-8 py-5">
-                      <code className="text-[10px] font-mono bg-indigo-50 text-indigo-600 px-2 py-1 rounded">
+                      <code className="text-[11px] font-mono bg-indigo-50 text-indigo-600 px-2 py-1 rounded">
                         {log.target}
                       </code>
                     </td>
                     <td className="px-8 py-5">
                       <span className={cn(
-                        "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest inline-flex items-center gap-1.5 border",
+                        "px-2.5 py-1 rounded-lg text-[11px] font-semibold capitalize inline-flex items-center gap-1.5 border",
                         log.status === 'success' ? "bg-emerald-50 text-emerald-600 border-emerald-100" :
                         log.status === 'warning' ? "bg-rose-50 text-rose-600 border-rose-100" :
-                        "bg-indigo-50 text-indigo-600 border-indigo-100"
+                        "bg-sky-50 text-sky-700 border-sky-100"
                       )}>
                         {log.status === 'success' && <CheckCircle2 size={10} />}
                         {log.status === 'warning' && <AlertTriangle size={10} />}
@@ -163,7 +158,7 @@ export default function AuditLogs() {
                         {log.status}
                       </span>
                     </td>
-                    <td className="px-8 py-5 text-right font-mono text-[10px] text-slate-400">
+                    <td className="px-8 py-5 text-right font-mono text-[11px] text-slate-400">
                       {log.ip}
                     </td>
                   </tr>
@@ -176,9 +171,9 @@ export default function AuditLogs() {
         <div className="p-6 bg-slate-50/30 border-t border-slate-50 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Terminal size={14} className="text-slate-400" />
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">System Kernel v2.4.0</span>
+            <span className="text-[11px] font-semibold capitalize text-slate-400">System Kernel v2.4.0</span>
           </div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+          <p className="text-[11px] font-bold text-slate-400">
             Total {filteredLogs.length} Aktivitas Terekam
           </p>
         </div>

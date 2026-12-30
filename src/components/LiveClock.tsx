@@ -20,7 +20,7 @@ export default function LiveClock() {
   return (
     <div className="hidden lg:block text-right whitespace-nowrap" aria-label="Waktu Indonesia Barat">
       <p className="text-xs font-bold text-slate-900 tabular-nums">{time} WIB</p>
-      <p className="text-[10px] font-medium text-slate-500">{date}</p>
+      <p className="text-[11px] font-medium text-slate-500">{date}</p>
     </div>
   );
 }

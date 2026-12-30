@@ -1,4 +1,5 @@
 import { formatWibTimestamp, parseHistoryTimestamp } from '../lib/salesHistoryPeriod';
+import PageHeading from './PageHeading';
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   BarChart, 
@@ -34,11 +35,12 @@ import { buildDailyReport, buildSalesAxisScale, formatRupiah, reportDateInJakart
 import { matchesReportPeriod, reportPeriodLabel } from '../lib/salesReportPeriod';
 import { appendDailySummaryToPdf } from '../lib/salesReportPdf';
 import { PaymentProofPreview } from './PaymentProofPreview';
+import SalesPrediction from './SalesPrediction';
 import { motion, AnimatePresence } from 'motion/react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
-const COLORS = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
+const COLORS = ['#FF6D00', '#1F6FD1', '#10b981', '#6B6B73', '#8b5cf6'];
 const APP_TIMEZONE = 'Asia/Jakarta';
 const wibDate = reportDateInJakarta;
 
@@ -243,7 +245,7 @@ export default function SalesReport() {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
         <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-black uppercase tracking-widest text-slate-400">Menyiapkan Laporan...</p>
+        <p className="text-xs font-semibold text-slate-400">Menyiapkan Laporan...</p>
       </div>
     );
   }
@@ -251,11 +253,8 @@ export default function SalesReport() {
   return (
     <div className="space-y-8 animate-in fade-in duration-700">
       {/* Header and Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm">
-        <div>
-          <h2 className="text-3xl font-black tracking-tight text-slate-900">Analisis Penjualan</h2>
-          <p className="text-sm text-slate-500 font-medium mt-1">Laporan finansial dan daftar master riwayat transaksi.</p>
-        </div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+        <PageHeading icon={BarChart3} tone="orange" title="Analisis Penjualan" description="Laporan finansial dan daftar master riwayat transaksi." />
         
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Periode" className="flex max-w-full overflow-x-auto bg-slate-50 border border-slate-100 p-1 rounded-xl shadow-inner">
@@ -271,7 +270,7 @@ export default function SalesReport() {
                 onClick={() => setPeriod(p.id as any)}
                 aria-pressed={period === p.id}
                 className={cn(
-                  "px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
+                  "px-4 py-2 rounded-lg text-[11px] font-semibold transition-all",
                   period === p.id 
                     ? "bg-white text-indigo-600 shadow-sm border border-slate-200" 
                     : "text-slate-400 hover:text-slate-600"
@@ -302,7 +301,7 @@ export default function SalesReport() {
           <button 
             onClick={exportToPDF}
             disabled={isExporting || filteredOrders.length === 0}
-            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 dark:shadow-none disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2.5 bg-brand text-ink rounded-xl text-xs font-bold hover:bg-indigo-400 transition-all dark:shadow-none disabled:opacity-50"
           >
             {isExporting ? <RefreshCw size={14} className="animate-spin" /> : <Download size={14} />}
             Ekspor PDF
@@ -310,8 +309,8 @@ export default function SalesReport() {
         </div>
       </div>
 
-      <section aria-label="Filter transaksi" className="bg-white rounded-[2rem] border border-slate-100 shadow-sm p-5 space-y-3">
-        <div><h3 className="font-black text-slate-900">Filter transaksi</h3><p className="text-xs text-slate-500">Sumber dan periode berlaku untuk metrik, ringkasan, daftar dan ekspor. Grafik bulanan menggunakan semua sumber tahun ini.</p></div>
+      <section aria-label="Filter transaksi" className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-3">
+        <div><h3 className="font-bold text-slate-900">Filter transaksi</h3><p className="text-xs text-slate-500">Sumber dan periode berlaku untuk metrik, ringkasan, daftar dan ekspor. Grafik bulanan menggunakan semua sumber tahun ini.</p></div>
         <p className="text-xs font-bold text-slate-600">Sumber transaksi</p>
             <div role="group" aria-label="Sumber transaksi" className="flex bg-slate-50 border border-slate-100 p-1 rounded-xl shadow-inner overflow-x-auto custom-scrollbar">
                {[
@@ -326,9 +325,9 @@ export default function SalesReport() {
                    onClick={() => setSourceFilter(s.id as any)}
                    aria-pressed={sourceFilter === s.id}
                    className={cn(
-                     "px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
+                     "px-4 py-2 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap",
                      sourceFilter === s.id
-                       ? "bg-slate-900 text-white shadow-md"
+                       ? "bg-graphite text-white shadow-md"
                        : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
                    )}
                  >
@@ -347,7 +346,7 @@ export default function SalesReport() {
           { label: 'Rata-rata Tagihan', value: `Rp ${Math.round(metrics.avgOrder).toLocaleString()}`, trend: '-2.4%', isUp: false, icon: TrendingUp, color: 'amber' },
           { label: 'Pelanggan Unik', value: metrics.customers, trend: '+18.7%', isUp: true, icon: Users, color: 'violet' },
         ].map((stat, idx) => (
-          <div key={idx} className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300">
+          <div key={idx} className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm hover:shadow-lg transition-all duration-300">
             <div className="flex justify-between items-start mb-4">
                <div className={cn(
                  "w-12 h-12 rounded-2xl flex items-center justify-center",
@@ -359,23 +358,23 @@ export default function SalesReport() {
                  <stat.icon size={22} />
                </div>
                <div className={cn(
-                 "flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-full",
+                 "flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full",
                  stat.isUp ? "text-emerald-600 bg-emerald-50" : "text-rose-600 bg-rose-50"
                )}>
                  {stat.isUp ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
                  {stat.trend}
                </div>
             </div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 mb-1">{stat.label}</p>
-            <h3 className="text-2xl font-black text-slate-900 leading-none">{stat.value}</h3>
+            <p className="text-[11px] font-semibold text-slate-400 mb-1">{stat.label}</p>
+            <h3 className="text-2xl font-bold text-slate-900 leading-none">{stat.value}</h3>
           </div>
         ))}
       </div>
 
       {/* Ringkasan mengikuti periode dan sumber yang dipilih. */}
-      <section className="bg-white rounded-[2rem] border border-slate-100 shadow-sm overflow-hidden">
+      <section className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="px-8 py-6 border-b border-slate-100">
-          <h3 className="text-lg font-black text-slate-900">Hasil Transaksi per Tanggal</h3>
+          <h3 className="text-lg font-bold text-slate-900">Hasil Transaksi per Tanggal</h3>
           <p className="text-xs text-slate-500">Berdasarkan tanggal pesanan WIB, periode dan sumber terpilih. Pendapatan hanya dari transaksi lunas.</p>
         </div>
         <div className="overflow-x-auto">
@@ -391,11 +390,11 @@ export default function SalesReport() {
       </section>
 
       {/* Transaction Master History */}
-      <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-xl overflow-hidden flex flex-col">
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-xl overflow-hidden flex flex-col">
          {/* Filter Header */}
          <div className="px-8 py-6 border-b border-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-               <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                  <FileText className="text-indigo-600" size={20} />
                  Master Riwayat Transaksi
                </h3>
@@ -410,13 +409,13 @@ export default function SalesReport() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-300  dark:">
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Faktur & Waktu</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">Pelanggan</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Sumber</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">Total</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Status</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-center">Metode</th>
-                  <th className="px-8 py-5 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100 text-right">Aksi</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100">Faktur & Waktu</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100">Pelanggan</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 text-center">Sumber</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 text-right">Total</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 text-center">Status</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 text-center">Metode</th>
+                  <th className="px-8 py-5 text-[11px] font-semibold text-slate-400 border-b border-slate-100 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
@@ -434,42 +433,42 @@ export default function SalesReport() {
                     <tr key={row.id} className="hover:bg-slate-50/40 transition-colors group">
                       <td className="px-8 py-5">
                          <div className="flex flex-col">
-                            <span className="text-sm font-black text-slate-900 leading-none">{row.invoice_number}</span>
-                            <span className="text-[10px] text-slate-400 font-medium mt-1">
+                            <span className="text-sm font-bold text-slate-900 leading-none">{row.invoice_number}</span>
+                            <span className="text-[11px] text-slate-400 font-medium mt-1">
                                {formatWibTimestamp(row.created_at, { dateStyle: 'medium', timeStyle: 'short' }) + ' WIB'}
                             </span>
                          </div>
                       </td>
                       <td className="px-8 py-5">
                          <div className="flex flex-col">
-                            <span className="text-xs font-bold text-slate-700 uppercase">{row.customer_name}</span>
+                            <span className="text-xs font-bold text-slate-700 capitalize">{row.customer_name}</span>
                          </div>
                       </td>
                       <td className="px-8 py-5 text-center">
                          {row.external_id === 'MANUAL' ? (
-                            <span className="px-2.5 py-1 rounded font-black uppercase tracking-widest text-[9px] bg-slate-100 text-slate-600 border border-slate-200">
+                            <span className="px-2.5 py-1 rounded font-semibold capitalize text-[11px] bg-slate-100 text-slate-600 border border-slate-200">
                                Manual ({row.source})
                             </span>
                          ) : row.source === 'ngolab' ? (
-                            <span className="px-2.5 py-1 rounded font-black uppercase tracking-widest text-[9px] bg-orange-50 text-orange-600">
+                            <span className="px-2.5 py-1 rounded font-semibold capitalize text-[11px] bg-orange-50 text-orange-600">
                                Gesture Eats
                             </span>
                          ) : row.source === 'coworking' ? (
-                            <span className="px-2.5 py-1 rounded font-black uppercase tracking-widest text-[9px] bg-blue-50 text-blue-600">
+                            <span className="px-2.5 py-1 rounded font-semibold capitalize text-[11px] bg-blue-50 text-blue-600">
                                Coworking
                             </span>
                          ) : (
-                            <span className="px-2.5 py-1 rounded font-black uppercase tracking-widest text-[9px] bg-purple-50 text-purple-600">
+                            <span className="px-2.5 py-1 rounded font-semibold capitalize text-[11px] bg-purple-50 text-purple-600">
                                Smart Tag
                             </span>
                          )}
                       </td>
                       <td className="px-8 py-5 text-right">
-                        <span className="text-sm font-black text-slate-900">Rp {row.total_price.toLocaleString()}</span>
+                        <span className="text-sm font-bold text-slate-900">Rp {row.total_price.toLocaleString()}</span>
                       </td>
                       <td className="px-8 py-5 text-center">
                          <span className={cn(
-                           "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border",
+                           "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold capitalize border",
                            row.payment_status === 'lunas' ? "bg-emerald-50 text-emerald-600 border-emerald-200" : "bg-rose-50 text-rose-600 border-rose-200"
                          )}>
                            {row.payment_status === 'lunas' ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
@@ -477,14 +476,14 @@ export default function SalesReport() {
                          </span>
                       </td>
                       <td className="px-8 py-5 text-center">
-                         <span className="px-2 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded font-black uppercase text-[9px]">
+                         <span className="px-2 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded font-semibold capitalize text-[11px]">
                            {row.payment_method || 'Tunai'}
                          </span>
                       </td>
                       <td className="px-8 py-5 text-right">
                          <button 
                            onClick={() => setSelectedOrder(row)}
-                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-indigo-600 border border-indigo-100 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-indigo-50 hover:border-indigo-200 transition-all shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100"
+                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-indigo-600 border border-indigo-100 rounded-lg text-[11px] font-semibold hover:bg-indigo-50 hover:border-indigo-200 transition-all shadow-sm opacity-0 group-hover:opacity-100 focus:opacity-100"
                          >
                            <FileText size={12} /> Struk
                          </button>
@@ -499,10 +498,10 @@ export default function SalesReport() {
 
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col">
+        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
           <div className="p-8 border-b border-slate-50 flex items-center justify-between">
             <div>
-              <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <BarChart3 className="text-indigo-600" size={20} />
                 Tren Penjualan Bulanan (semua sumber, tahun ini)
               </h3>
@@ -543,7 +542,7 @@ export default function SalesReport() {
                 />
                 <Bar dataKey="sales" radius={[8, 8, 0, 0]} barSize={40}>
                   {reportData.monthlyData.map((entry: any, index: number) => (
-                    <Cell key={`cell-${index}`} fill={index === reportData.monthlyData.length - 1 ? '#4f46e5' : '#e2e8f0'} />
+                    <Cell key={`cell-${index}`} fill={index === reportData.monthlyData.length - 1 ? '#FF6D00' : '#1F6FD1'} />
                   ))}
                 </Bar>
               </BarChart>
@@ -551,9 +550,9 @@ export default function SalesReport() {
           </div>
         </div>
 
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm overflow-hidden flex flex-col">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden flex flex-col">
           <div className="p-8 border-b border-slate-50">
-            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
               <PieChartIcon className="text-emerald-600" size={20} />
               Kategori Terlaris
             </h3>
@@ -589,7 +588,7 @@ export default function SalesReport() {
                   <div key={index} className="flex items-center justify-between group">
                      <div className="flex items-center gap-3">
                         <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
-                        <span className="text-xs font-black text-slate-700 group-hover:text-indigo-600 transition-colors uppercase tracking-tight">{cat.name}</span>
+                        <span className="text-xs font-semibold text-slate-700 group-hover:text-indigo-600 transition-colors capitalize">{cat.name}</span>
                      </div>
                      <span className="text-xs font-mono font-bold text-slate-400">{formatRupiah(cat.value)}</span>
                   </div>
@@ -599,6 +598,8 @@ export default function SalesReport() {
         </div>
       </div>
 
+      <SalesPrediction />
+
       {/* Kwitansi Modal */}
       <AnimatePresence>
         {selectedOrder && (
@@ -607,7 +608,7 @@ export default function SalesReport() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md overflow-hidden relative"
+              className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden relative"
             >
               <div className="absolute top-0 left-0 right-0 h-4 bg-white z-10" style={{ 
                 backgroundImage: 'radial-gradient(circle, #f1f5f9 2px, transparent 2px)',
@@ -622,22 +623,22 @@ export default function SalesReport() {
                 )}>
                   {selectedOrder.payment_status === 'lunas' ? <CheckCircle2 size={32} /> : <XCircle size={32} />}
                 </div>
-                <h3 className="text-xl font-black text-slate-900 uppercase tracking-tight">Kwitansi Digital</h3>
-                <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Status: {selectedOrder.payment_status === 'lunas' ? 'LUNAS' : 'GAGAL / DITOLAK'}</p>
+                <h3 className="text-xl font-semibold text-slate-900">Kwitansi Digital</h3>
+                <p className="text-xs text-slate-400 font-bold mt-1">Status: {selectedOrder.payment_status === 'lunas' ? 'LUNAS' : 'GAGAL / DITOLAK'}</p>
               </div>
 
               <div className="px-8 space-y-4">
                  <div className="border-t border-dashed border-slate-200 pt-4 flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Pelanggan</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Pelanggan</span>
                     <span className="text-sm font-bold text-slate-900">{selectedOrder.customer_name}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Metode</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Metode</span>
                     <span className="text-sm font-bold text-indigo-600">{selectedOrder.payment_method}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Sumber</span>
-                    <span className="text-[11px] font-bold text-slate-700 uppercase">
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Sumber</span>
+                    <span className="text-[11px] font-bold text-slate-700 capitalize">
                        {selectedOrder.external_id === 'MANUAL' 
                          ? `MANUAL (${selectedOrder.source})` 
                          : selectedOrder.source === 'ngolab' 
@@ -648,34 +649,34 @@ export default function SalesReport() {
                     </span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">Waktu</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">Waktu</span>
                     <span className="text-[11px] font-bold text-slate-700">{formatWibTimestamp(selectedOrder.created_at) + ' WIB'}</span>
                  </div>
                  <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-black text-slate-400 uppercase">No. Faktur</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize">No. Faktur</span>
                     <span className="text-[11px] font-mono font-bold text-slate-900">{selectedOrder.invoice_number}</span>
                  </div>
                  
                  <div className="border-t border-dashed border-slate-200 pt-4">
-                    <span className="text-[10px] font-black text-slate-400 uppercase block mb-2">Item Pesanan:</span>
+                    <span className="text-[11px] font-semibold text-slate-400 capitalize block mb-2">Item Pesanan:</span>
                     <div className="space-y-2">
                        {selectedOrder.items?.map((item, idx) => (
                           <div key={idx} className="flex justify-between text-[11px]">
                              <span className="text-slate-600 font-bold">{item.quantity}x {item.name}</span>
-                             <span className="text-slate-900 font-black">Rp {(item.price * item.quantity).toLocaleString()}</span>
+                             <span className="text-slate-900 font-bold">Rp {(item.price * item.quantity).toLocaleString()}</span>
                           </div>
                        ))}
                     </div>
                  </div>
 
                  <div className="border-t-2 border-slate-900 pt-4 flex justify-between items-center">
-                    <span className="text-[13px] font-black text-slate-900 uppercase">Total Tagihan</span>
-                    <span className="text-lg font-black text-slate-900">Rp {(selectedOrder.total_price || 0).toLocaleString()}</span>
+                    <span className="text-[13px] font-semibold text-slate-900 capitalize">Total Tagihan</span>
+                    <span className="text-lg font-bold text-slate-900">Rp {(selectedOrder.total_price || 0).toLocaleString()}</span>
                  </div>
 
                  {selectedOrder.payment_proof && (
                     <div className="pt-4 animate-in slide-in-from-bottom-2 duration-500">
-                       <span className="text-[10px] font-black text-slate-400 uppercase block mb-2">Lampiran Bukti:</span>
+                       <span className="text-[11px] font-semibold text-slate-400 capitalize block mb-2">Lampiran Bukti:</span>
                        <PaymentProofPreview url={selectedOrder.payment_proof} />
                     </div>
                  )}
@@ -684,7 +685,7 @@ export default function SalesReport() {
               <div className="p-8 pt-6 flex flex-col gap-2">
                 <button 
                   onClick={() => setSelectedOrder(null)}
-                  className="w-full text-slate-400 py-2 text-[10px] font-black uppercase tracking-widest hover:text-slate-600 transition-colors"
+                  className="w-full text-slate-400 py-2 text-[11px] font-semibold hover:text-slate-600 transition-colors"
                 >
                   Tutup Kwitansi
                 </button>

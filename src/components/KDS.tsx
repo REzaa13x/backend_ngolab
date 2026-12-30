@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 
+import PageHeading from './PageHeading';
 import {
   Clock, 
   User, 
@@ -355,7 +356,7 @@ export default function KDS() {
         <span className={cn(
           "px-2.5 py-1 rounded-lg text-xs font-bold shadow-sm border transition-all",
           count > 0 && status === 'queue'
-            ? "bg-indigo-600 text-white border-indigo-700 animate-pulse"
+            ? "bg-brand text-ink border-brand animate-pulse"
             : "bg-white text-slate-400 border-slate-100"
         )}>
           {count}
@@ -383,7 +384,7 @@ export default function KDS() {
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, x: 50 }}
-              className="bg-white rounded-2xl border border-slate-100 shadow-premium overflow-hidden group hover:border-indigo-100 transition-all"
+              className="bg-white rounded-3xl border border-slate-100 shadow-premium overflow-hidden group hover:border-indigo-100 transition-all"
             >
               {/* Card Header */}
               <div className="p-5 border-b border-slate-50 flex items-start justify-between bg-white">
@@ -391,16 +392,16 @@ export default function KDS() {
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <span className="text-xs font-bold text-indigo-600 font-mono">{order.invoice}</span>
                     <span className="w-1 h-1 bg-slate-300 rounded-full" />
-                    <div className="flex items-center gap-1 text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                    <div className="flex items-center gap-1 text-[11px] text-slate-400 font-bold">
                       <Clock size={10} />
                       {order.time}
                     </div>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[9px] font-bold uppercase text-slate-600">{order.outlet || selectedOutlet}</span>
-                    {order.orderType === 'preorder' && <span className="px-1.5 py-0.5 rounded bg-violet-50 text-[9px] font-bold text-violet-700">PO</span>}
-                    {order.orderType !== 'preorder' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-[9px] font-bold text-rose-700">Belum lunas</span>}
-                    {order.orderType !== 'preorder' && order.paymentStatus === 'lunas' && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-[9px] font-bold text-emerald-700">Lunas</span>}
-                    {order.paymentTiming === 'before_pickup' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-[9px] font-bold text-rose-700">Belum lunas</span>}
-                    {order.paymentTiming === 'on_pickup' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[9px] font-bold text-amber-700">Bayar saat pengambilan</span>}
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[11px] font-bold capitalize text-slate-600">{order.outlet || selectedOutlet}</span>
+                    {order.orderType === 'preorder' && <span className="px-1.5 py-0.5 rounded bg-violet-50 text-[11px] font-bold text-violet-700">PO</span>}
+                    {order.orderType !== 'preorder' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-[11px] font-bold text-rose-700">Belum lunas</span>}
+                    {order.orderType !== 'preorder' && order.paymentStatus === 'lunas' && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-[11px] font-bold text-emerald-700">Lunas</span>}
+                    {order.paymentTiming === 'before_pickup' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-rose-50 text-[11px] font-bold text-rose-700">Belum lunas</span>}
+                    {order.paymentTiming === 'on_pickup' && order.paymentStatus !== 'lunas' && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-[11px] font-bold text-amber-700">Bayar saat pengambilan</span>}
                   </div>
                   <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <User size={14} className="text-slate-400" />
@@ -503,7 +504,7 @@ export default function KDS() {
                 {order.status === 'queue' && (
                   <button 
                     onClick={() => moveOrder(order.id, 'cooking')}
-                    className="w-full py-3 bg-indigo-600 text-white rounded-xl text-xs font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-brand text-ink rounded-xl text-xs font-bold hover:bg-indigo-400 transition-all dark:shadow-none flex items-center justify-center gap-2"
                   >
                     <Play size={14} fill="currentColor" />
                     Mulai Masak
@@ -512,7 +513,7 @@ export default function KDS() {
                 {order.status === 'cooking' && (
                   <button 
                     onClick={() => moveOrder(order.id, 'ready')}
-                    className="w-full py-3 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 dark:shadow-none flex items-center justify-center gap-2"
+                    className="w-full py-3 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all dark:shadow-none flex items-center justify-center gap-2"
                   >
                     <CheckCircle2 size={14} />
                     Selesaikan Pesanan
@@ -538,7 +539,7 @@ export default function KDS() {
   return (
     <div className="h-full flex flex-col space-y-8">
       {toast && (
-        <div className="fixed top-6 right-6 z-[120] bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-bold">
+        <div className="fixed top-6 right-6 z-[120] bg-graphite text-white px-5 py-3 rounded-xl shadow-lg text-sm font-bold">
           {toast}
         </div>
       )}
@@ -549,8 +550,7 @@ export default function KDS() {
       )}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Sistem Tampilan Dapur</h2>
-          <p className="text-sm text-slate-500 font-medium">Pantau pesanan dapur dan persiapan secara real-time.</p>
+          <PageHeading icon={ChefHat} title="Sistem Tampilan Dapur" description="Pantau antrean dan persiapan pesanan." />
           <div className="mt-4 inline-flex items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-xl">
             {(['ngolab', 'coworking'] as const).map(outlet => (
               <button
@@ -574,14 +574,14 @@ export default function KDS() {
             <Timer size={14} className="text-indigo-600" />
             Rata-rata Persiapan: {queueEstimate ? `${queueEstimate.minutes}m` : '—'}
             {queueEstimate && queueEstimate.message !== 'Normal' && (
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-[9px] font-black uppercase text-amber-700">{queueEstimate.message}</span>
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-50 text-[11px] font-semibold capitalize text-amber-700">{queueEstimate.message}</span>
             )}
           </div>
           {/* Selesaikan semua pesanan dapur: Sedang Dimasak + Siap Diambil.
               Antrean "Pesanan Masuk" hanya ikut bila dicentang, karena menutup
               pesanan yang belum dimasak akan menghilangkan pekerjaan dapur. */}
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-100 rounded-xl text-[10px] font-bold text-slate-600 shadow-sm cursor-pointer select-none">
+            <label className="flex items-center gap-2 px-3 py-2 bg-white border border-slate-100 rounded-xl text-[11px] font-bold text-slate-600 shadow-sm cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={includeQueue}
@@ -595,7 +595,7 @@ export default function KDS() {
               onClick={completeAll}
               disabled={completingAll}
               title="Selesaikan semua pesanan lunas di kolom Sedang Dimasak dan Siap Diambil"
-              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 dark:shadow-none disabled:opacity-50"
+              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 transition-all dark:shadow-none disabled:opacity-50"
             >
               <CheckCheck size={15} />
               {completingAll ? 'Menyelesaikan...' : 'Selesaikan Semua'}
@@ -638,7 +638,7 @@ export default function KDS() {
               transition={{ type: "spring", damping: 15, stiffness: 300 }}
               className="fixed top-12 left-1/2 -translate-x-1/2 z-[100] min-w-[400px]"
             >
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 p-1 shadow-[0_20px_50px_rgba(79,70,229,0.5)] border border-indigo-400/30">
+              <div className="relative overflow-hidden rounded-3xl bg-indigo-600 p-1 shadow-xl border border-indigo-400/30">
                 {/* Glow effect */}
                 <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white/20 via-transparent to-transparent opacity-60"></div>
                 
@@ -651,14 +651,14 @@ export default function KDS() {
                   
                   <div className="flex-1 text-left">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-bold uppercase tracking-widest backdrop-blur-md">
+                      <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] font-bold capitalize backdrop-blur-md">
                         Pesanan Baru
                       </span>
                       <span className="text-indigo-200 text-xs font-medium flex items-center gap-1">
                         <Clock size={12} /> {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
-                    <p className="text-xl font-black text-white tracking-tight drop-shadow-sm">
+                    <p className="text-xl font-bold text-white tracking-tight drop-shadow-sm">
                       PESANAN MASUK!
                     </p>
                     <p className="text-indigo-200 text-sm font-medium mt-0.5">
@@ -678,7 +678,7 @@ export default function KDS() {
               transition={{ type: "spring", damping: 15, stiffness: 300 }}
               className="fixed top-12 left-1/2 -translate-x-1/2 z-[100] min-w-[400px]"
             >
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-700 p-1 shadow-[0_20px_50px_rgba(16,185,129,0.5)] border border-emerald-400/30">
+              <div className="relative overflow-hidden rounded-3xl bg-emerald-700 p-1 shadow-xl border border-emerald-400/30">
                 {/* Glow effect */}
                 <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-white/20 via-transparent to-transparent opacity-60"></div>
                 
@@ -689,11 +689,11 @@ export default function KDS() {
                   
                   <div className="flex-1 text-left">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[10px] font-bold uppercase tracking-widest backdrop-blur-md">
+                      <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] font-bold capitalize backdrop-blur-md">
                         Siap Diambil
                       </span>
                     </div>
-                    <p className="text-xl font-black text-white tracking-tight drop-shadow-sm">
+                    <p className="text-xl font-bold text-white tracking-tight drop-shadow-sm">
                       PESANAN SELESAI!
                     </p>
                     <p className="text-emerald-100 text-sm font-medium mt-0.5">
@@ -705,7 +705,7 @@ export default function KDS() {
             </motion.div>
           )}
         </AnimatePresence>
-        <Column title="Pesanan Masuk" status="queue" icon={Timer} color="indigo" />
+        <Column title="Pesanan Masuk" status="queue" icon={Timer} color="sky" />
         <Column title="Sedang Dimasak" status="cooking" icon={ChefHat} color="amber" />
         <Column title="Siap Diambil" status="ready" icon={CheckCircle2} color="emerald" />
       </div>

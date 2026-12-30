@@ -3,6 +3,7 @@ import { RETAIL_UNLIMITED_SQL } from '../lib/menuAvailability.js';
 import mysql from "mysql2/promise";
 import { loyaltySchemaChanges } from "../lib/loyaltyHelper.js";
 import { orderItemSchemaChanges } from "../lib/orderItems.js";
+import { ensurePredictionSchema } from "./predictionSchema.js";
 import { buildFkCascadeMigrationSql } from "../lib/userLifecycle.js";
 
 // MySQL Connection Pool untuk Papan Digital
@@ -929,6 +930,13 @@ export async function testDbConnection() {
       console.log("✅ Table 'email_otps' verified/created");
     } catch (otpErr: any) {
       console.warn("⚠️ Email OTP Table migration warning:", otpErr.message);
+    }
+
+    try {
+      await ensurePredictionSchema(connection);
+      console.log("✅ Sales prediction tables verified/created");
+    } catch (predictionErr: any) {
+      console.warn("⚠️ Sales prediction migration warning:", predictionErr.message);
     }
 
     // Migration 009: Kolom status pada users (suspend/aktif) + FK ON DELETE CASCADE agar hapus user tidak kena #1451

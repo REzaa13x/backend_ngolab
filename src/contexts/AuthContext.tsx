@@ -19,6 +19,9 @@ interface AuthContextType {
   isLoading: boolean;
 }
 
+/** Penanda bahwa layar pembuka sudah tampil di tab ini; dihapus setiap login berhasil. */
+export const INTRO_SEEN_KEY = 'tangolab_intro_seen';
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = (userData: User, token: string) => {
+    sessionStorage.removeItem(INTRO_SEEN_KEY);
     setUser(userData);
     setActiveRoleState(userData.role);
     localStorage.setItem('tangolab_admin_user', JSON.stringify(userData));

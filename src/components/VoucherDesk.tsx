@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import PageHeading from './PageHeading';
 import {
   Ticket,
   Search,
@@ -100,21 +101,9 @@ export default function VoucherDesk() {
   };
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <div className="space-y-6">
+      <PageHeading icon={Ticket} title="Validasi & Tukar Voucher" description="Tukarkan voucher di luar transaksi kasir, misalnya sewa coworking, merchandise, atau hadiah event." />
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
-        <div className="flex items-start gap-3 mb-5">
-          <div className="w-11 h-11 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
-            <Ticket size={22} />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Meja Validasi &amp; Tukar Voucher Mandiri
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Validasi dan tukarkan voucher reward non-transaksi POS (contoh: sewa coworking, merchandise, atau hadiah event) dari tabel <code className="font-mono">user_vouchers</code> &amp; <code className="font-mono">redemptions</code>.
-            </p>
-          </div>
-        </div>
 
         <form
           onSubmit={(e) => {
@@ -143,7 +132,7 @@ export default function VoucherDesk() {
           <button
             type="submit"
             disabled={loading || !codeInput.trim()}
-            className="h-11 px-5 rounded-xl bg-orange-500 text-white text-xs font-bold hover:bg-orange-600 disabled:opacity-40 flex items-center justify-center gap-2"
+            className="h-11 px-5 rounded-xl bg-brand text-ink text-xs font-bold hover:bg-indigo-400 disabled:opacity-40 flex items-center justify-center gap-2"
           >
             {loading ? <RefreshCw size={15} className="animate-spin" /> : <ShieldCheck size={16} />}
             Cek Voucher
@@ -178,9 +167,9 @@ export default function VoucherDesk() {
               )}
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-slate-400 uppercase font-bold">Kode Voucher</p>
-              <p className="text-base font-mono font-extrabold text-slate-900 dark:text-white">{validated.code}</p>
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
+              <p className="text-[11px] text-slate-400 font-bold">Kode Voucher</p>
+              <p className="text-base font-mono font-bold text-slate-900 dark:text-white">{validated.code}</p>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600">
                 Sumber: {validated.source === 'redemptions' ? 'Rewards / NGOLAB-GAMI' : 'PointLab Promo'}
               </span>
             </div>
@@ -190,7 +179,7 @@ export default function VoucherDesk() {
             <div className="flex items-start gap-2.5">
               <User size={17} className="text-slate-400 mt-0.5" />
               <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">Pemilik Voucher</p>
+                <p className="text-[11px] font-bold text-slate-400">Pemilik Voucher</p>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">{validated.owner.nama}</p>
                 <p className="text-xs text-slate-500 font-mono">
                   {validated.owner.member_code || validated.owner.user_id} · {validated.owner.phone || '-'}
@@ -200,7 +189,7 @@ export default function VoucherDesk() {
             <div className="flex items-start gap-2.5">
               <Gift size={17} className="text-orange-500 mt-0.5" />
               <div>
-                <p className="text-[11px] font-bold text-slate-400 uppercase">Nilai / Jenis Benefit</p>
+                <p className="text-[11px] font-bold text-slate-400">Nilai / Jenis Benefit</p>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">
                   {validated.is_free_item
                     ? `FREE: ${validated.free_item_name || validated.title}`

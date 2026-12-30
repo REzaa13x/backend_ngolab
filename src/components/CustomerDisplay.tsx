@@ -4,7 +4,6 @@ import { QRCodeSVG } from 'qrcode.react';
 import {
   CheckCircle2,
   Clock,
-  Coffee,
   Gift,
   KeyRound,
   ShoppingBag,
@@ -247,9 +246,7 @@ export default function CustomerDisplay() {
       {/* Top Bar */}
       <header className="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center shadow-md shadow-orange-500/20">
-            <Coffee className="w-6 h-6 text-white" />
-          </div>
+          <img src="/ngolab-logo.png" alt="Ngolab" className="w-12 h-12 rounded-2xl border border-slate-200" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               NGOLAB • {outlet === 'coworking' ? 'Coworking Space' : 'GeastEats'}
@@ -269,7 +266,7 @@ export default function CustomerDisplay() {
                 onClick={() => setOutlet(item)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   outlet === item
-                    ? 'bg-orange-500 text-white shadow-sm'
+                    ? 'bg-brand text-ink shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -305,17 +302,17 @@ export default function CustomerDisplay() {
         <section className="lg:col-span-8 flex flex-col gap-6 min-h-0">
           {/* Mode 4: Quick Register Success Modal Card (highest priority) */}
           {activeSuccess ? (
-            <div className="flex-1 rounded-3xl bg-gradient-to-br from-emerald-50 via-white to-white border-2 border-emerald-400 p-8 flex flex-col justify-between shadow-lg">
+            <div className="flex-1 rounded-3xl bg-emerald-50 border-2 border-emerald-400 p-8 flex flex-col justify-between shadow-lg">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center">
                     <CheckCircle2 className="w-9 h-9 text-emerald-600" />
                   </div>
                   <div>
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold mb-2">
                       <Sparkles className="w-3.5 h-3.5" /> Pendaftaran Member Berhasil
                     </span>
-                    <h2 className="text-3xl font-extrabold text-slate-900">
+                    <h2 className="text-3xl font-bold text-slate-900">
                       Selamat Datang, {activeSuccess.nama}!
                     </h2>
                     <p className="text-sm text-slate-600 mt-1">
@@ -332,7 +329,7 @@ export default function CustomerDisplay() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 my-6">
                 <div className="rounded-2xl bg-slate-50 border border-slate-200 p-6">
-                  <div className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                  <div className="text-xs font-semibold text-slate-500 mb-2">
                     Kode Member Anda
                   </div>
                   <div className="text-3xl font-mono font-extrabold tracking-widest text-slate-900">
@@ -346,8 +343,8 @@ export default function CustomerDisplay() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-gradient-to-br from-orange-50 to-amber-50 border-2 border-orange-400 p-6 flex flex-col justify-center">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-orange-700 mb-2">
+                <div className="rounded-2xl bg-orange-50 border-2 border-orange-400 p-6 flex flex-col justify-center">
+                  <div className="flex items-center gap-2 text-xs font-bold text-orange-700 mb-2">
                     <KeyRound className="w-4 h-4" /> Password Sementara
                   </div>
                   <div className="text-4xl font-mono font-black tracking-[0.2em] text-orange-600">
@@ -376,10 +373,10 @@ export default function CustomerDisplay() {
             /* Mode 3: Quick Register Live Draft Mirror */
             <div className="flex-1 rounded-3xl bg-white border-2 border-indigo-200 p-8 flex flex-col justify-between shadow-lg">
               <div>
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold uppercase tracking-wider mb-3">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold mb-3">
                   <UserPlus className="w-3.5 h-3.5" /> Pendaftaran Cepat Sedang Berlangsung
                 </span>
-                <h2 className="text-3xl font-extrabold text-slate-900">Mohon Periksa Data Anda</h2>
+                <h2 className="text-3xl font-bold text-slate-900">Mohon Periksa Data Anda</h2>
                 <p className="text-sm text-slate-500 mt-1">
                   Kasir sedang menginput data member Anda. Pastikan nama, email, dan nomor telepon sudah benar sebelum konfirmasi.
                 </p>
@@ -491,7 +488,7 @@ export default function CustomerDisplay() {
                 )}
                 <div className="flex items-end justify-between pt-2 border-t border-slate-200">
                   <div>
-                    <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold">
+                    <div className="text-xs text-slate-500 font-semibold">
                       Total Pembayaran {cfdState.paymentMethod ? `(${cfdState.paymentMethod})` : ''}
                     </div>
                     {cfdState.member && cfdState.estimatedPoints > 0 && (
@@ -501,7 +498,7 @@ export default function CustomerDisplay() {
                       </div>
                     )}
                   </div>
-                  <div className="text-4xl font-black text-orange-600 tabular-nums">
+                  <div className="text-4xl font-bold text-orange-600 tabular-nums">
                     {formatCurrency(cfdState.total)}
                   </div>
                 </div>
@@ -509,12 +506,12 @@ export default function CustomerDisplay() {
             </div>
           ) : (
             /* Mode 1: Idle Welcome & PointLab QR Promo Poster */
-            <div className="flex-1 rounded-3xl bg-gradient-to-br from-white via-white to-orange-50 border border-slate-200 p-8 flex flex-col justify-between shadow-lg">
+            <div className="flex-1 rounded-3xl bg-white border border-slate-200 p-8 flex flex-col justify-between shadow-lg">
               <div>
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wider mb-4">
+                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold mb-4">
                   <Sparkles className="w-3.5 h-3.5" /> Selamat Datang di NGOLAB
                 </span>
-                <h2 className="text-4xl font-black tracking-tight text-slate-900 leading-tight">
+                <h2 className="text-4xl font-bold tracking-tight text-slate-900 leading-tight">
                   Ngopi Nyaman, Kerja Fokus,<br />Dapat Poin Setiap Transaksi!
                 </h2>
                 <p className="text-slate-600 mt-3 max-w-xl text-base leading-relaxed">
@@ -556,7 +553,7 @@ export default function CustomerDisplay() {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-emerald-700">
+            <div className="flex items-center justify-between text-xs font-bold text-emerald-700">
               <span>Siap Diambil</span>
               <span>{ready.length}</span>
             </div>
@@ -571,7 +568,7 @@ export default function CustomerDisplay() {
                     key={item.id}
                     className="rounded-xl bg-emerald-50 border-2 border-emerald-400 p-3 text-center"
                   >
-                    <div className="text-2xl font-black text-emerald-700 tabular-nums">
+                    <div className="text-2xl font-bold text-emerald-700 tabular-nums">
                       #{item.queue_number}
                     </div>
                     <div className="text-xs font-semibold text-emerald-900 truncate mt-0.5">{item.customer_label}</div>
@@ -582,7 +579,7 @@ export default function CustomerDisplay() {
           </div>
 
           <div className="space-y-2 flex-1 min-h-0 overflow-y-auto">
-            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-700">
+            <div className="flex items-center justify-between text-xs font-bold text-amber-700">
               <span>Sedang Disiapkan</span>
               <span>{preparing.length}</span>
             </div>
@@ -597,7 +594,7 @@ export default function CustomerDisplay() {
                     key={item.id}
                     className="flex items-center justify-between rounded-xl bg-amber-50/70 border border-amber-200 px-3.5 py-2.5"
                   >
-                    <span className="text-lg font-extrabold text-amber-700 tabular-nums">
+                    <span className="text-lg font-bold text-amber-700 tabular-nums">
                       #{item.queue_number}
                     </span>
                     <span className="text-xs font-semibold text-slate-700 truncate max-w-[140px]">

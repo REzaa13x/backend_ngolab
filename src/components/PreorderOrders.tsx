@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import PageHeading from './PageHeading';
 import { CalendarCheck, CheckCircle2, Clock3, Coffee, Package, Search, UserRound, WalletCards, XCircle } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 import { authFetch } from '../lib/authFetch';
@@ -103,7 +104,7 @@ export default function PreorderOrders() {
   return (
     <div className="space-y-6 pb-16">
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div><div className="flex items-center gap-3"><div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center"><CalendarCheck size={20}/></div><div><h2 className="text-2xl font-bold text-slate-900">Pesanan Pre-order</h2><p className="text-sm text-slate-500">Pusat pembayaran, pengambilan, pembatalan, dan no-show PO.</p></div></div></div>
+        <PageHeading icon={CalendarCheck} title="Pesanan Pre-order" description="Pusat pembayaran, pengambilan, pembatalan, dan no-show PO." />
         <button onClick={fetchOrders} className="h-10 px-4 border border-slate-200 bg-white rounded-lg text-xs font-semibold text-slate-600">Muat Ulang</button>
       </div>
 
@@ -113,7 +114,7 @@ export default function PreorderOrders() {
           { label: 'Belum Lunas', value: stats.unpaid, icon: WalletCards, color: 'text-amber-700 bg-amber-50' },
           { label: 'Menunggu Diambil', value: stats.ready, icon: Clock3, color: 'text-blue-700 bg-blue-50' },
           { label: 'Sudah Diambil', value: stats.picked, icon: CheckCircle2, color: 'text-emerald-700 bg-emerald-50' }
-        ].map(card => <div key={card.label} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3"><div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', card.color)}><card.icon size={18}/></div><div><p className="text-xl font-bold text-slate-900">{card.value}</p><p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">{card.label}</p></div></div>)}
+        ].map(card => <div key={card.label} className="bg-white border border-slate-200 rounded-xl p-4 flex items-center gap-3"><div className={cn('w-10 h-10 rounded-lg flex items-center justify-center', card.color)}><card.icon size={18}/></div><div><p className="text-xl font-bold text-slate-900">{card.value}</p><p className="text-[11px] text-slate-400 font-semibold">{card.label}</p></div></div>)}
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col xl:flex-row gap-3">
@@ -134,14 +135,14 @@ export default function PreorderOrders() {
             const inactive = ['picked_up', 'no_show', 'cancelled'].includes(order.preorder_status);
             return <article key={order.id} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
               <div className="p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                <div className="flex gap-3"><div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500"><UserRound size={18}/></div><div><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-bold text-primary">{order.invoice_number}</span><span className="px-2 py-0.5 rounded bg-slate-100 text-[9px] font-bold uppercase">{order.outlet}</span><span className={cn('px-2 py-0.5 rounded text-[9px] font-bold', operationClass[order.preorder_status] || operationClass.reserved)}>{operationLabel[order.preorder_status] || 'Menunggu'}</span>{order.payment_status === 'lunas' ? <span className="px-2 py-0.5 rounded bg-emerald-50 text-[9px] font-bold text-emerald-700">LUNAS</span> : <span className="px-2 py-0.5 rounded bg-amber-50 text-[9px] font-bold text-amber-700">BELUM LUNAS</span>}</div><h3 className="font-bold text-slate-900 mt-2">{order.customer_name}</h3><p className="text-xs text-slate-500">{order.campaign_name}</p></div></div>
+                <div className="flex gap-3"><div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500"><UserRound size={18}/></div><div><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-bold text-primary">{order.invoice_number}</span><span className="px-2 py-0.5 rounded bg-slate-100 text-[11px] font-bold capitalize">{order.outlet}</span><span className={cn('px-2 py-0.5 rounded text-[11px] font-bold', operationClass[order.preorder_status] || operationClass.reserved)}>{operationLabel[order.preorder_status] || 'Menunggu'}</span>{order.payment_status === 'lunas' ? <span className="px-2 py-0.5 rounded bg-emerald-50 text-[11px] font-bold text-emerald-700">LUNAS</span> : <span className="px-2 py-0.5 rounded bg-amber-50 text-[11px] font-bold text-amber-700">BELUM LUNAS</span>}</div><h3 className="font-bold text-slate-900 mt-2">{order.customer_name}</h3><p className="text-xs text-slate-500">{order.campaign_name}</p></div></div>
                 <div className="lg:text-right"><p className="text-xs text-slate-400">Waktu pengambilan</p><p className="text-sm font-bold text-slate-800">{formatDate(order.fulfillment_at)}</p><p className="text-lg font-bold text-primary mt-1">Rp {Number(order.total_price).toLocaleString()}</p></div>
               </div>
               <div className="p-5 grid lg:grid-cols-[1fr_auto] gap-5">
-                <div><p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Rincian Pesanan</p><div className="space-y-2">{order.items.map((item, index) => <div key={index} className="flex justify-between text-sm"><span>{item.quantity}× {item.name}</span><b>Rp {(Number(item.price) * Number(item.quantity)).toLocaleString()}</b></div>)}</div><div className="mt-3 flex flex-wrap gap-2 text-[10px]"><span className="px-2 py-1 bg-slate-50 rounded">{order.payment_timing === 'before_pickup' ? 'Bayar sebelum pengambilan' : 'Bayar saat/setelah pengambilan'}</span><span className="px-2 py-1 bg-slate-50 rounded">Metode: {order.payment_method || 'Belum dipilih'}</span><span className="px-2 py-1 bg-slate-50 rounded">Deadline: {formatDate(order.order_deadline_at)}</span></div></div>
+                <div><p className="text-[11px] font-bold text-slate-400 mb-2">Rincian Pesanan</p><div className="space-y-2">{order.items.map((item, index) => <div key={index} className="flex justify-between text-sm"><span>{item.quantity}× {item.name}</span><b>Rp {(Number(item.price) * Number(item.quantity)).toLocaleString()}</b></div>)}</div><div className="mt-3 flex flex-wrap gap-2 text-[11px]"><span className="px-2 py-1 bg-slate-50 rounded">{order.payment_timing === 'before_pickup' ? 'Bayar sebelum pengambilan' : 'Bayar saat/setelah pengambilan'}</span><span className="px-2 py-1 bg-slate-50 rounded">Metode: {order.payment_method || 'Belum dipilih'}</span><span className="px-2 py-1 bg-slate-50 rounded">Deadline: {formatDate(order.order_deadline_at)}</span></div></div>
                 {!inactive && <div className="flex flex-wrap lg:flex-col justify-end gap-2 min-w-44">
                   {order.payment_status !== 'lunas' && <button disabled={busyId === order.id} onClick={() => perform(order, 'pay')} className="h-9 px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold">Tandai Lunas</button>}
-                  {order.can_pick_up && <button disabled={busyId === order.id} onClick={() => perform(order, 'pickup')} className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold">Sudah Diambil</button>}
+                  {order.can_pick_up && <button disabled={busyId === order.id} onClick={() => perform(order, 'pickup')} className="h-9 px-3 rounded-lg bg-brand text-ink text-xs font-bold">Sudah Diambil</button>}
                   {order.can_cancel && <button disabled={busyId === order.id} onClick={() => perform(order, 'cancel')} className="h-9 px-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold">Batalkan PO</button>}
                   {order.can_no_show && <button disabled={busyId === order.id} onClick={() => perform(order, 'no-show')} className="h-9 px-3 rounded-lg border border-slate-200 text-slate-600 text-xs font-bold flex items-center justify-center gap-1"><XCircle size={13}/> No-show</button>}
                 </div>}
