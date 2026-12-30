@@ -24,6 +24,7 @@ import { normalizeEmail } from "../lib/auth.js";
 import { createEmailOtp } from "../lib/emailOtpService.js";
 import { sendOtpEmail } from "../lib/emailService.js";
 import { consumeResolvedVoucher, resolveMemberVoucherByCode } from "../lib/voucherResolver.js";
+import { buildVerifyEmailUrl, generateTemporaryPassword } from "../lib/quickRegisterHelper.js";
 
 const router = Router();
 
@@ -254,6 +255,19 @@ router.post("/:memberId/loyalty/points/earn", requireAuthenticated, async (req: 
         await connection.rollback();
         return res.status(403).json({ code: "FORBIDDEN", message: "Anda hanya dapat menambahkan poin untuk akun sendiri" });
       }
+    }
+
+    // Pastikan email sudah terverifikasi sebelum klaim poin game / study (Quick Register: verify-to-unlock)
+    const [memberUserRows]: any = await connection.query(
+      "SELECT u.email_verified_at FROM members m JOIN users u ON u.id = m.user_id WHERE m.id = ? LIMIT 1",
+      [memberId]
+    );
+    if (memberUserRows.length > 0 && currentAuth?.role === "Pelanggan" && !memberUserRows[0].email_verified_at) {
+      await connection.rollback();
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Verifikasi email Anda terlebih dahulu di PointLab untuk mengumpulkan poin dari game dan aktivitas belajar.",
+      });
     }
 
     const { points, source, referenceType, referenceId, description } = req.body;
@@ -704,8 +718,8 @@ loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async 
     }
 
     const newId = `u-${Date.now()}`;
-    const tempSecret = crypto.randomBytes(12).toString("hex");
-    const hashedPassword = await hashPassword(tempSecret);
+    const temporaryPassword = generateTemporaryPassword();
+    const hashedPassword = await hashPassword(temporaryPassword);
     const resolvedNim = nim || phone || newId;
 
     // Quick register: earn immediately, verify email before redeem (email_verified_at = NULL)
@@ -759,11 +773,14 @@ loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async 
       purpose: "VERIFY_EMAIL",
       payloadJson: { user_id: committedUser.user_id },
     });
+    const activationUrl = buildVerifyEmailUrl(committedUser.email, created.otp);
     await sendOtpEmail({
       to: committedUser.email,
       otp: created.otp,
       purpose: "VERIFY_EMAIL",
       recipientName: committedUser.nama,
+      temporaryPassword,
+      activationUrl,
     });
     otpSent = true;
   } catch (otpErr) {
@@ -773,9 +790,10 @@ loyaltyStaffRouter.post("/members/quick-register", requirePosLookupStaff, async 
   return res.status(201).json({
     status: "success",
     message: otpSent
-      ? `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! OTP aktivasi telah dikirim ke email.`
-      : `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! Poin langsung aktif; verifikasi email diperlukan sebelum redeem voucher.`,
+      ? `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! Password sementara & link aktivasi +100 poin telah dikirim ke email.`
+      : `Member ${committedUser.nama} (${committedUser.member_code}) terdaftar! Berikan password sementara kepada pelanggan dan arahkan untuk verifikasi email.`,
     otpSent,
+    temporaryPassword,
     member: committedUser,
   });
 });

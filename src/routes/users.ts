@@ -2,16 +2,18 @@ import { Router, Request, Response } from "express";
 import path from "path";
 import fs from "fs";
 import multer from "multer";
-import { db } from "../db/db.js";
+import { db, addAuditLog } from "../db/db.js";
 import { hashPassword, needsPasswordUpgrade, verifyPassword } from "../lib/password.js";
 import { normalizeEmail } from "../lib/auth.js";
 import { upgradeLegacyPassword } from "../lib/passwordUpgrade.js";
 import { isRoleAllowed } from "../lib/authToken.js";
-import { requireAuthenticated, requireRoles } from '../middleware/authSession.js';
+import { getVerifiedActor, requireAuthenticated, requireRoles } from '../middleware/authSession.js';
 import { creditPoints, ensureMemberForUser, getMemberProfile } from "../lib/membershipService.js";
+import { memberStatusForUserStatus, normalizeUserAccountStatus } from "../lib/userLifecycle.js";
 
 const router = Router();
 const requireUserAdmin = requireRoles('Super Admin', 'Kasir', 'Support');
+const requireUserLifecycleAdmin = requireRoles('Super Admin', 'Admin');
 
 // ─── Multer Config Avatar ───────────────────────────────────────────────────
 const avatarUploadDir = path.join(process.cwd(), "public", "uploads", "avatars");
@@ -67,19 +69,30 @@ router.get("/", requireUserAdmin, async (_req: Request, res: Response) => {
         u.avatar_url, 
         u.rfid_tag_id, 
         u.email, 
+        u.email_verified_at,
         u.phone, 
-        u.role, 
+        u.role,
+        COALESCE(u.status, 'active') AS status,
+        m.member_code,
+        m.status AS member_status,
         COALESCE(u.password_plain, '') AS password_plain,
         u.created_at, 
         u.updated_at,
-        COALESCE(v.active_vouchers_count, 0) AS active_vouchers_count
+        COALESCE(v.active_vouchers_count, 0) + COALESCE(r.active_redemptions_count, 0) AS active_vouchers_count
       FROM users u
+      LEFT JOIN members m ON m.user_id = u.id
       LEFT JOIN (
         SELECT user_id, COUNT(*) AS active_vouchers_count
         FROM user_vouchers
         WHERE status = 'unused'
         GROUP BY user_id
       ) v ON u.id = v.user_id
+      LEFT JOIN (
+        SELECT member_id, COUNT(*) AS active_redemptions_count
+        FROM redemptions
+        WHERE status = 'REDEEMED' AND (expires_at IS NULL OR expires_at >= NOW())
+        GROUP BY member_id
+      ) r ON m.id = r.member_id
       ORDER BY u.created_at DESC
     `;
     const [users]: any = await db.query(query);
@@ -890,6 +903,127 @@ router.post("/:id/avatar", requireAuthenticated, uploadAvatar.any(), async (req:
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: "Gagal mengunggah foto profil", error: err.message });
+  }
+});
+
+// PATCH /api/users/:id/status — Suspend atau Aktifkan kembali akun pengguna/member
+router.patch("/:id/status", requireUserLifecycleAdmin, async (req: Request, res: Response) => {
+  const connection = await db.getConnection();
+  try {
+    const { id } = req.params;
+    const nextStatus = normalizeUserAccountStatus(req.body?.status);
+    if (!nextStatus) {
+      return res.status(400).json({ success: false, message: "Status tidak valid. Gunakan 'active' atau 'suspended'." });
+    }
+
+    await connection.beginTransaction();
+    const [existing]: any = await connection.query(
+      "SELECT id, nama, email, COALESCE(status, 'active') AS status FROM users WHERE id = ? FOR UPDATE",
+      [id]
+    );
+    if (!existing.length) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: "Pengguna tidak ditemukan" });
+    }
+
+    const memberStatus = memberStatusForUserStatus(nextStatus);
+    await connection.query("UPDATE users SET status = ? WHERE id = ?", [nextStatus, id]);
+    await connection.query("UPDATE members SET status = ? WHERE user_id = ?", [memberStatus, id]);
+    await connection.commit();
+
+    const actor = getVerifiedActor(req);
+    await addAuditLog(
+      actor,
+      nextStatus === "suspended" ? "Suspend Pengguna" : "Aktifkan Pengguna",
+      `${existing[0].nama} (${id}) -> ${nextStatus}`,
+      nextStatus === "suspended" ? "warning" : "success"
+    );
+
+    const io = req.app.get("io");
+    if (io) io.emit("stats_updated");
+
+    res.json({
+      success: true,
+      message: nextStatus === "suspended"
+        ? `Akun ${existing[0].nama} berhasil ditangguhkan (suspended).`
+        : `Akun ${existing[0].nama} berhasil diaktifkan kembali.`,
+      user: {
+        id,
+        nama: existing[0].nama,
+        status: nextStatus,
+        member_status: memberStatus,
+      },
+    });
+  } catch (err: any) {
+    await connection.rollback();
+    res.status(500).json({ success: false, message: "Gagal mengubah status pengguna", error: err.message });
+  } finally {
+    connection.release();
+  }
+});
+
+// DELETE /api/users/:id — Hapus permanen akun pengguna & relasi membership (anti FK #1451)
+router.delete("/:id", requireUserLifecycleAdmin, async (req: Request, res: Response) => {
+  const connection = await db.getConnection();
+  try {
+    const { id } = req.params;
+    await connection.beginTransaction();
+
+    const [existing]: any = await connection.query(
+      "SELECT id, nama, email FROM users WHERE id = ? FOR UPDATE",
+      [id]
+    );
+    if (!existing.length) {
+      await connection.rollback();
+      return res.status(404).json({ success: false, message: "Pengguna tidak ditemukan" });
+    }
+    const target = existing[0];
+
+    // Pertahankan riwayat transaksi keuangan / ulasan dengan memutus tautan user_id
+    await connection.query("UPDATE orders SET user_id = NULL WHERE user_id = ?", [id]).catch(() => {});
+    await connection.query("UPDATE feedbacks SET user_id = NULL WHERE user_id = ?", [id]).catch(() => {});
+    await connection.query("UPDATE reviews SET user_id = NULL WHERE user_id = ?", [id]).catch(() => {});
+
+    // Hapus data turunan user & membership secara berurutan agar aman meskipun FK masih RESTRICT
+    await connection.query("DELETE FROM coin_transactions WHERE user_id = ?", [id]).catch(() => {});
+    await connection.query("DELETE FROM user_vouchers WHERE user_id = ?", [id]).catch(() => {});
+    await connection.query("DELETE FROM study_sessions WHERE user_id = ?", [id]).catch(() => {});
+    await connection.query("DELETE FROM patungan_contributions WHERE user_id = ?", [id]).catch(() => {});
+    if (target.email) {
+      await connection.query("DELETE FROM email_otps WHERE email = ?", [target.email]).catch(() => {});
+    }
+
+    const [memberRows]: any = await connection.query("SELECT id FROM members WHERE user_id = ?", [id]);
+    for (const member of memberRows || []) {
+      const [accRows]: any = await connection.query("SELECT id FROM loyalty_accounts WHERE member_id = ?", [member.id]);
+      for (const acc of accRows || []) {
+        await connection.query("DELETE FROM loyalty_transactions WHERE loyalty_account_id = ?", [acc.id]);
+      }
+      await connection.query("DELETE FROM loyalty_accounts WHERE member_id = ?", [member.id]);
+      await connection.query("DELETE FROM member_identifiers WHERE member_id = ?", [member.id]);
+      await connection.query("DELETE FROM member_tier_histories WHERE member_id = ?", [member.id]);
+      await connection.query("DELETE FROM redemptions WHERE member_id = ?", [member.id]);
+    }
+    await connection.query("DELETE FROM members WHERE user_id = ?", [id]);
+    await connection.query("DELETE FROM users WHERE id = ?", [id]);
+
+    await connection.commit();
+
+    const actor = getVerifiedActor(req);
+    await addAuditLog(actor, "Hapus Pengguna", `${target.nama} (${id})`, "warning");
+
+    const io = req.app.get("io");
+    if (io) io.emit("stats_updated");
+
+    res.json({
+      success: true,
+      message: `Akun ${target.nama} berhasil dihapus secara permanen.`,
+    });
+  } catch (err: any) {
+    await connection.rollback();
+    res.status(500).json({ success: false, message: "Gagal menghapus pengguna", error: err.message });
+  } finally {
+    connection.release();
   }
 });
 

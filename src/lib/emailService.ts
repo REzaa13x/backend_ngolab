@@ -146,27 +146,33 @@ export async function sendOtpEmail(
     otp,
     purpose,
     recipientName,
+    temporaryPassword,
+    activationUrl,
   }: {
     to: string;
     otp: string;
     purpose: OtpPurpose;
     recipientName?: string;
+    temporaryPassword?: string;
+    activationUrl?: string;
   },
   env: NodeJS.ProcessEnv = process.env
 ): Promise<SendEmailResult> {
   const safeName = escapeHtml(String(recipientName || "Member PointLab").trim());
   const safeOtp = escapeHtml(otp);
+  const safeTempPass = temporaryPassword ? escapeHtml(temporaryPassword) : "";
+  const safeActivationUrl = activationUrl ? escapeHtml(activationUrl) : "";
 
   const copyByPurpose: Record<OtpPurpose, { subject: string; heading: string; intro: string }> = {
     REGISTER: {
       subject: `Kode Verifikasi Pendaftaran PointLab: ${otp}`,
       heading: "Verifikasi Pendaftaran Akun PointLab",
-      intro: "Gunakan kode OTP 6 digit di bawah ini untuk menyelesaikan pendaftaran akun member PointLab Anda dan mengklaim bonus pendaftaran.",
+      intro: "Gunakan kode OTP 6 digit di bawah ini untuk menyelesaikan pendaftaran akun member PointLab Anda dan mengklaim bonus pendaftaran 100 poin.",
     },
     VERIFY_EMAIL: {
-      subject: `Kode Aktivasi Email Member PointLab: ${otp}`,
+      subject: `Aktivasi Akun & Klaim +100 Poin PointLab: ${otp}`,
       heading: "Aktivasi Email Member PointLab",
-      intro: "Masukkan kode OTP berikut untuk memverifikasi alamat email Anda agar fitur penukaran poin dan voucher terbuka penuh.",
+      intro: "Terima kasih telah mendaftar sebagai member PointLab! Verifikasi email Anda dengan tombol di bawah atau masukkan kode OTP 6 digit untuk mengklaim +100 Welcome Points serta membuka fitur redeem voucher & NGOLAB-GAMI.",
     },
     RESET_PASSWORD: {
       subject: `Kode Reset Password PointLab: ${otp}`,
@@ -176,17 +182,40 @@ export async function sendOtpEmail(
   };
 
   const meta = copyByPurpose[purpose];
-  const text = [
+  const textLines = [
     `Halo ${recipientName || "Member PointLab"},`,
     "",
     meta.intro,
     "",
     `KODE OTP: ${otp}`,
+    ...(temporaryPassword ? [`PASSWORD SEMENTARA LOGIN: ${temporaryPassword}`] : []),
+    ...(activationUrl ? [`LINK AKTIVASI 1-KLIK: ${activationUrl}`] : []),
     "Berlaku selama 10 menit (maksimal 5 kali percobaan).",
     "",
     "Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini dan jangan bagikan kode kepada siapa pun.",
     "— PointLab & WarmingUp FIT",
-  ].join("\n");
+  ];
+  const text = textLines.join("\n");
+
+  const tempPassBlock = safeTempPass
+    ? `
+        <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;">
+          <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #c2410c; margin-bottom: 4px; font-weight: 700;">Password Sementara Login PointLab</div>
+          <div style="font-size: 20px; font-weight: 800; letter-spacing: 2px; color: #9a3412; font-family: monospace;">${safeTempPass}</div>
+          <div style="font-size: 11px; color: #9a3412; margin-top: 4px;">Anda dapat mengganti password ini setelah aktivasi atau di menu Pengaturan Profil.</div>
+        </div>
+      `
+    : "";
+
+  const activationButtonBlock = safeActivationUrl
+    ? `
+        <div style="text-align: center; margin: 20px 0;">
+          <a href="${safeActivationUrl}" style="display: inline-block; background: #ff7a03; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px;">
+            Verifikasi Email &amp; Klaim +100 Poin
+          </a>
+        </div>
+      `
+    : "";
 
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
@@ -197,10 +226,12 @@ export async function sendOtpEmail(
         <h3 style="margin: 0 0 8px 0; font-size: 18px;">${meta.heading}</h3>
         <p style="margin: 0 0 16px 0; font-size: 14px; color: #475569;">Halo <strong>${safeName}</strong>,</p>
         <p style="margin: 0 0 20px 0; font-size: 14px; color: #475569;">${meta.intro}</p>
-        <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 18px; text-align: center; margin-bottom: 20px;">
+        <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; padding: 18px; text-align: center; margin-bottom: 16px;">
           <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; margin-bottom: 6px;">Kode OTP Verifikasi</div>
           <div style="font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0f172a; font-family: monospace;">${safeOtp}</div>
         </div>
+        ${tempPassBlock}
+        ${activationButtonBlock}
         <p style="margin: 0 0 8px 0; font-size: 12px; color: #64748b;">Kode ini berlaku selama <strong>10 menit</strong> dan maksimal <strong>5 kali percobaan</strong>.</p>
         <p style="margin: 0; font-size: 12px; color: #94a3b8;">Jangan pernah membagikan kode OTP kepada siapa pun, termasuk staf.</p>
       </div>
