@@ -1693,7 +1693,7 @@ export default function ManualOrder() {
             </div>
 
             <div className="rounded-xl bg-orange-50 dark:bg-orange-950/40 border-2 border-orange-300 dark:border-orange-700 p-4 text-center space-y-2">
-              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-300">
+              <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold text-orange-700 dark:text-orange-300">
                 <KeyRound size={14} /> Password Sementara Member
               </div>
               <div className="text-2xl font-mono font-black tracking-[0.2em] text-orange-600 dark:text-orange-300">
@@ -1726,7 +1726,7 @@ export default function ManualOrder() {
               <button
                 type="button"
                 onClick={() => setQuickRegSuccess(null)}
-                className="h-10 px-4 rounded-lg bg-slate-900 dark:bg-orange-500 text-white text-xs font-bold hover:opacity-90"
+                className="h-10 px-4 rounded-lg bg-graphite text-white text-xs font-bold hover:opacity-90"
               >
                 Tutup & Lanjut Transaksi
               </button>

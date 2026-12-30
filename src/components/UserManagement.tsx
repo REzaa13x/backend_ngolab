@@ -350,7 +350,7 @@ export default function UserManagement() {
               className={cn(
                 'px-3.5 py-2 rounded-xl text-xs font-bold transition-all',
                 statusFilter === tab.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-brand text-ink shadow-sm'
                   : 'text-slate-500 hover:text-slate-800'
               )}
             >
@@ -396,11 +396,11 @@ export default function UserManagement() {
                           {user.role || 'Pelanggan'}
                         </span>
                         {isSuspendedAccount(user) ? (
-                          <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border bg-rose-50 text-rose-600 border-rose-200">
+                          <span className="px-2 py-0.5 text-[11px] font-bold rounded-md border bg-rose-50 text-rose-600 border-rose-200">
                             Ditangguhkan
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 text-[9px] font-black uppercase rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200">
+                          <span className="px-2 py-0.5 text-[11px] font-bold rounded-md border bg-emerald-50 text-emerald-600 border-emerald-200">
                             Aktif
                           </span>
                         )}
@@ -777,7 +777,7 @@ export default function UserManagement() {
 
               {canManageLifecycle && (
                 <div className="mt-6 pt-5 border-t border-slate-100">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-3">Aksi Keamanan & Status Akun</p>
+                  <p className="text-[11px] font-bold text-slate-400 mb-3">Aksi Keamanan & Status Akun</p>
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"

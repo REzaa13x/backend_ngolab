@@ -41,6 +41,19 @@
   --color-indigo-900: #5E2809;
   --color-indigo-950: #331404;
 
+  /* Layar pelanggan dan papan antrean memakai kelas orange-*. */
+  --color-orange-50: var(--color-indigo-50);
+  --color-orange-100: var(--color-indigo-100);
+  --color-orange-200: var(--color-indigo-200);
+  --color-orange-300: var(--color-indigo-300);
+  --color-orange-400: var(--color-indigo-400);
+  --color-orange-500: var(--color-indigo-500);
+  --color-orange-600: var(--color-indigo-600);
+  --color-orange-700: var(--color-indigo-700);
+  --color-orange-800: var(--color-indigo-800);
+  --color-orange-900: var(--color-indigo-900);
+  --color-orange-950: var(--color-indigo-950);
+
   --color-background: #F7F7F8;
   --color-foreground: #18181B; /* text-slate-900 */
   
